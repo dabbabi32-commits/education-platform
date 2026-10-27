@@ -27,7 +27,14 @@ public class UserImpl implements UserService {
     @Transactional
     public User createUser(User user) {
         if (userRepo.existsByAccountName(user.getAccountName())) {
-            throw new DuplicateAccountException(user.getAccountName());
+            throw new DuplicateAccountException("An account named '" + user.getAccountName() + "' already exists");
+        }
+        if (user.getEmail() != null) {
+            String email = user.getEmail().trim().toLowerCase();
+            user.setEmail(email.isEmpty() ? null : email);
+        }
+        if (user.getEmail() != null && userRepo.existsByEmail(user.getEmail())) {
+            throw new DuplicateAccountException("An account with this email already exists");
         }
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         return userRepo.save(user);

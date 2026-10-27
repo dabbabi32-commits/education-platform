@@ -14,6 +14,7 @@ import java.util.Optional;
 public interface UserRepo extends JpaRepository<User, Long> {
     Optional<User> findByAccountName(String accountName);
     boolean existsByAccountName(String accountName);
+    boolean existsByEmail(String email);
     List<User> findAllByRole(Role role);
     List<User> findAllByGradesContaining(Grade grade);
     List<User> findAllBySubjectsContaining(Subject subject);

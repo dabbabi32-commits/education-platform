@@ -34,6 +34,10 @@ public class User implements UserDetails {
     @Column(nullable = false, unique = true)
     String accountName;
 
+    // Used for the registration email. Optional because admin-created accounts may have none.
+    @Column(unique = true)
+    String email;
+
     // BCrypt hash, never the raw password
     @Column(nullable = false)
     String password;

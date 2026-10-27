@@ -1,8 +1,11 @@
 package com.example.education_platform.Controller;
 
 import com.example.education_platform.Service.DuplicateAccountException;
+import com.example.education_platform.Service.InvalidRegistrationTokenException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mail.MailException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -13,12 +16,24 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 
 // Without this, every IllegalArgumentException/NoSuchElementException becomes a 500
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(DuplicateAccountException.class)
     public ResponseEntity<Map<String, Object>> duplicate(DuplicateAccountException e) {
         return body(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    @ExceptionHandler(InvalidRegistrationTokenException.class)
+    public ResponseEntity<Map<String, Object>> invalidToken(InvalidRegistrationTokenException e) {
+        return body(HttpStatus.GONE, e.getMessage());
+    }
+
+    @ExceptionHandler(MailException.class)
+    public ResponseEntity<Map<String, Object>> mailFailed(MailException e) {
+        log.error("Could not send email", e); // the real cause (SMTP host, credentials...) goes to the server log only
+        return body(HttpStatus.SERVICE_UNAVAILABLE, "The email could not be sent. Please try again later.");
     }
 
     @ExceptionHandler(NoSuchElementException.class)
