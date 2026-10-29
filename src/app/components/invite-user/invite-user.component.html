@@ -1,0 +1,49 @@
+<main class="page">
+  <section class="card">
+    <h1>Invite a team member</h1>
+    <p class="subtitle">
+      They will receive an email with a link to choose their account name and password.
+    </p>
+
+    @if (success()) {
+      <div class="alert success" role="status">{{ success() }}</div>
+    }
+    @if (error()) {
+      <div class="alert error" role="alert">{{ error() }}</div>
+    }
+
+    <form (submit)="onSubmit($event)">
+      <div class="field">
+        <label for="name">Full name</label>
+        <input id="name" type="text" maxlength="100"
+               [value]="name()" (input)="name.set($any($event.target).value)" />
+      </div>
+
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" type="email" maxlength="254"
+               [value]="email()" (input)="email.set($any($event.target).value)" />
+      </div>
+
+      <fieldset class="role-choice">
+        <legend>Role</legend>
+        <label>
+          <input type="radio" name="role" value="TEACHER"
+                 [checked]="role() === 'TEACHER'" (change)="role.set('TEACHER')" />
+          Teacher
+        </label>
+        <label>
+          <input type="radio" name="role" value="ADMIN"
+                 [checked]="role() === 'ADMIN'" (change)="role.set('ADMIN')" />
+          Administrator
+        </label>
+      </fieldset>
+
+      <button type="submit" class="primary" [disabled]="loading()">
+        {{ loading() ? 'Sending…' : 'Send invitation' }}
+      </button>
+    </form>
+
+    <p class="footer-link"><a routerLink="/home">Back to home</a></p>
+  </section>
+</main>

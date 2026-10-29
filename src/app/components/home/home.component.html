@@ -1,0 +1,11 @@
+<main class="page">
+  <section class="card">
+    @if (user(); as u) {
+      <h1>Welcome {{ u.accountName }} ({{ u.role | titlecase }})</h1>
+    }
+    @if (isAdmin()) {
+      <p><a routerLink="/admin/invite">Invite a teacher or administrator</a></p>
+    }
+    <button type="button" class="link" (click)="logout()">Log out</button>
+  </section>
+</main>

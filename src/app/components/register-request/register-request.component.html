@@ -1,0 +1,58 @@
+<main class="page">
+  <section class="card">
+    @if (sent()) {
+      <h1>Check your email</h1>
+      <p class="subtitle">
+        If <strong>{{ email() }}</strong> can be registered, we have sent you a link to finish
+        creating your account. The link works for 24 hours.
+      </p>
+      <p>
+        Nothing arrived? Check your spam folder, or
+        <button type="button" class="link" (click)="reset()">try again</button>
+        (for example with a corrected address).
+      </p>
+      <p class="footer-link">Already have an account? <a routerLink="/login">Log in</a></p>
+    } @else {
+      <h1>Create your account</h1>
+      <p class="subtitle">Enter your name and email. We will send you a link to finish.</p>
+
+      @if (error()) {
+        <div class="alert error" role="alert">{{ error() }}</div>
+      }
+
+      <form (submit)="onSubmit($event)">
+        <div class="field">
+          <label for="name">Full name</label>
+          <input id="name" type="text" autocomplete="name" maxlength="100"
+                 [value]="name()" (input)="name.set($any($event.target).value)" />
+        </div>
+
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" autocomplete="email" maxlength="254"
+                 [value]="email()" (input)="email.set($any($event.target).value)" />
+        </div>
+
+        <fieldset class="role-choice">
+          <legend>I am a</legend>
+          <label>
+            <input type="radio" name="role" value="STUDENT"
+                   [checked]="role() === 'STUDENT'" (change)="role.set('STUDENT')" />
+            Student
+          </label>
+          <label>
+            <input type="radio" name="role" value="PARENT"
+                   [checked]="role() === 'PARENT'" (change)="role.set('PARENT')" />
+            Parent
+          </label>
+        </fieldset>
+
+        <button type="submit" class="primary" [disabled]="loading()">
+          {{ loading() ? 'Sending…' : 'Send me the link' }}
+        </button>
+      </form>
+
+      <p class="footer-link">Already have an account? <a routerLink="/login">Log in</a></p>
+    }
+  </section>
+</main>

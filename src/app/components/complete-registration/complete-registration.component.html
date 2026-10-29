@@ -1,0 +1,45 @@
+<main class="page">
+  <section class="card">
+    @if (checking()) {
+      <p class="subtitle">Checking your link…</p>
+    } @else {
+      @if (linkError()) {
+        <h1>Link problem</h1>
+        <div class="alert error" role="alert">{{ linkError() }}</div>
+        <p class="footer-link"><a routerLink="/register">Request a new link</a></p>
+      } @else {
+        @if (info(); as i) {
+          <h1>Welcome, {{ i.name }}</h1>
+          <p class="subtitle">
+            Choose your account name and password for <strong>{{ i.email }}</strong>.
+          </p>
+
+          @if (error()) {
+            <div class="alert error" role="alert">{{ error() }}</div>
+          }
+
+          <form (submit)="onSubmit($event)">
+            <div class="field">
+              <label for="accountName">Account name</label>
+              <input id="accountName" type="text" autocomplete="username" maxlength="30"
+                     [value]="accountName()" (input)="accountName.set($any($event.target).value)" />
+            </div>
+
+            <app-password-field label="Password" autocomplete="new-password" [(value)]="password" />
+            <app-password-field label="Confirm password" autocomplete="new-password" [(value)]="confirmPassword" />
+
+            <div class="field">
+              <label for="phone">Phone number <span class="optional">(optional)</span></label>
+              <input id="phone" type="tel" autocomplete="tel" maxlength="20" placeholder="+216 12 345 678"
+                     [value]="phone()" (input)="phone.set($any($event.target).value)" />
+            </div>
+
+            <button type="submit" class="primary" [disabled]="loading()">
+              {{ loading() ? 'Creating…' : 'Create my account' }}
+            </button>
+          </form>
+        }
+      }
+    }
+  </section>
+</main>

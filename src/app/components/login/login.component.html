@@ -1,0 +1,32 @@
+<main class="page">
+  <section class="card">
+    <h1>Log in</h1>
+
+    @if (notice; as n) {
+      <div class="alert" [class.success]="n.type === 'success'" [class.info]="n.type === 'info'" role="status">
+        {{ n.text }}
+      </div>
+    }
+    @if (error()) {
+      <div class="alert error" role="alert">{{ error() }}</div>
+    }
+
+    <form (submit)="onSubmit($event)">
+      <div class="field">
+        <label for="accountName">Account name</label>
+        <input id="accountName" type="text" autocomplete="username"
+               [value]="accountName()" (input)="accountName.set($any($event.target).value)" />
+      </div>
+
+      <app-password-field label="Password" autocomplete="current-password" [(value)]="password" />
+
+      <p class="forgot-link"><a routerLink="/forgot-password">Forgot your password?</a></p>
+
+      <button type="submit" class="primary" [disabled]="loading()">
+        {{ loading() ? 'Logging in…' : 'Log in' }}
+      </button>
+    </form>
+
+    <p class="footer-link">No account yet? <a routerLink="/register">Create one</a></p>
+  </section>
+</main>
