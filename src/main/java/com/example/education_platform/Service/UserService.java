@@ -11,6 +11,13 @@ import java.util.Optional;
 public interface UserService {
     User createUser(User user);
     User updateUser(Long id, User changes);
+
+    // Throws IllegalArgumentException if the new password equals the current one
+    void changePassword(Long userId, String newRawPassword);
+
+    // True if rawPassword is the password that was replaced during the last few days
+    boolean isRecentlyReplacedPassword(String accountName, String rawPassword);
+
     Optional<User> getUserById(Long id);
     Optional<User> getUserByAccountName(String accountName);
     void deleteUser(Long id);

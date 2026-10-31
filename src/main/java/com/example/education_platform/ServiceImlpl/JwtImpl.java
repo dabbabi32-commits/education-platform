@@ -11,6 +11,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.function.Function;
 
@@ -59,6 +61,13 @@ public class JwtImpl {
 
     public String extractRole(String token) {
         return extractClaim(token, c -> c.get("role", String.class));
+    }
+
+    // True if the token was issued before the given moment (token times have a precision of one second)
+    public boolean wasIssuedBefore(String token, Instant moment) {
+        if (moment == null) return false;
+        Date issuedAt = extractClaim(token, Claims::getIssuedAt);
+        return issuedAt.toInstant().isBefore(moment.truncatedTo(ChronoUnit.SECONDS));
     }
 
     public boolean isTokenValid(String token, UserDetails userDetails) {

@@ -5,6 +5,7 @@ import com.example.education_platform.Model.Role;
 import com.example.education_platform.Model.User;
 import com.example.education_platform.Repo.RegistrationTokenRepo;
 import com.example.education_platform.Repo.UserRepo;
+import com.example.education_platform.Service.DuplicateAccountException;
 import com.example.education_platform.Service.EmailService;
 import com.example.education_platform.Service.InvalidRegistrationTokenException;
 import com.example.education_platform.Service.UserService;
@@ -39,8 +40,11 @@ public class RegistrationImpl {
     @Value("${app.registration.token-hours:24}")
     private long tokenHours;
 
-    // Step 1: name + email. Always looks the same from the outside, so the endpoint
-    // cannot be used to find out which emails already have an account.
+    @Value("${app.invitation.token-hours:72}")
+    private long invitationHours;
+
+    // Public sign-up, step 1: name + email. Always looks the same from the outside, so the
+    // endpoint cannot be used to find out which emails already have an account.
     @Transactional
     public void start(String name, String email, Role role) {
         if (role != Role.STUDENT && role != Role.PARENT) {
@@ -54,21 +58,28 @@ public class RegistrationImpl {
             return;
         }
 
-        // Only the newest link per email stays valid
-        tokenRepo.deleteByEmail(normalizedEmail);
-
-        String rawToken = generateToken();
-        RegistrationToken token = new RegistrationToken();
-        token.setTokenHash(hash(rawToken));
-        token.setName(cleanName);
-        token.setEmail(normalizedEmail);
-        token.setRole(role);
-        token.setExpiresAt(Instant.now().plus(tokenHours, ChronoUnit.HOURS));
-        tokenRepo.save(token);
-
+        String link = createToken(cleanName, normalizedEmail, role, tokenHours);
         // If sending fails, an exception rolls this transaction back (no orphan token)
-        emailService.sendRegistrationEmail(normalizedEmail, cleanName,
-                frontendUrl + "/complete-registration?token=" + rawToken);
+        emailService.sendRegistrationEmail(normalizedEmail, cleanName, link);
+    }
+
+    // Admin invitation: only TEACHER or ADMIN. The invited person finishes the account with the
+    // same page and the same step 2 as everybody else, so the admin never sees their password.
+    @Transactional
+    public void invite(String name, String email, Role role) {
+        if (role != Role.TEACHER && role != Role.ADMIN) {
+            throw new IllegalArgumentException("Invitations are only for TEACHER or ADMIN accounts");
+        }
+        String cleanName = name.trim();
+        String normalizedEmail = email.trim().toLowerCase();
+
+        // The caller is an authenticated admin, so telling them the address is taken is fine
+        if (userRepo.existsByEmail(normalizedEmail)) {
+            throw new DuplicateAccountException("An account with this email already exists");
+        }
+
+        String link = createToken(cleanName, normalizedEmail, role, invitationHours);
+        emailService.sendInvitationEmail(normalizedEmail, cleanName, role, link);
     }
 
     // Lets the page check the link before showing the form
@@ -77,9 +88,9 @@ public class RegistrationImpl {
         return findValid(rawToken);
     }
 
-    // Step 2: account name + password. Creates the real user and burns the token.
+    // Step 2 (sign-up and invitations): account name + password. Creates the real user and burns the token.
     @Transactional
-    public User complete(String rawToken, String accountName, String password) {
+    public User complete(String rawToken, String accountName, String password, String phoneNumber) {
         RegistrationToken token = findValid(rawToken);
 
         User user = new User();
@@ -87,12 +98,36 @@ public class RegistrationImpl {
         user.setEmail(token.getEmail());
         user.setRole(token.getRole());
         user.setAccountName(accountName.trim());
+        user.setPhoneNumber(normalizePhone(phoneNumber));
         user.setPassword(password); // hashed by UserService.createUser
 
         // Throws if the account name is taken: the link stays valid so the person can pick another one
         User saved = userService.createUser(user);
         tokenRepo.delete(token);
         return saved;
+    }
+
+    // Stores a pending sign-up (only the newest link per email stays valid) and returns the link to email
+    private String createToken(String name, String email, Role role, long hours) {
+        tokenRepo.deleteByEmail(email);
+
+        String rawToken = generateToken();
+        RegistrationToken token = new RegistrationToken();
+        token.setTokenHash(hash(rawToken));
+        token.setName(name);
+        token.setEmail(email);
+        token.setRole(role);
+        token.setExpiresAt(Instant.now().plus(hours, ChronoUnit.HOURS));
+        tokenRepo.save(token);
+
+        return frontendUrl + "/complete-registration?token=" + rawToken;
+    }
+
+    // Spaces are removed; an empty value means "no phone number"
+    private static String normalizePhone(String phone) {
+        if (phone == null) return null;
+        String cleaned = phone.replace(" ", "");
+        return cleaned.isEmpty() ? null : cleaned;
     }
 
     private RegistrationToken findValid(String rawToken) {

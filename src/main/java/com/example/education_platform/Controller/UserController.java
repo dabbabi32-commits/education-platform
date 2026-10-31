@@ -1,5 +1,7 @@
 package com.example.education_platform.Controller;
 
+import com.example.education_platform.DTO.Dtos.InviteRequest;
+import com.example.education_platform.DTO.Dtos.MessageResponse;
 import com.example.education_platform.DTO.Dtos.RegisterRequest;
 import com.example.education_platform.DTO.Dtos.UpdateUserRequest;
 import com.example.education_platform.DTO.Dtos.UserResponse;
@@ -8,8 +10,10 @@ import com.example.education_platform.Model.Role;
 import com.example.education_platform.Model.Subject;
 import com.example.education_platform.Model.User;
 import com.example.education_platform.Service.UserService;
+import com.example.education_platform.ServiceImlpl.RegistrationImpl;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,12 +25,14 @@ import java.util.NoSuchElementException;
 
 // CORS is configured once in SecurityConfig, so no @CrossOrigin here.
 // Adjust the roles in @PreAuthorize to whatever your app needs.
+@Slf4j
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
 public class UserController {
 
     private final UserService userService;
+    private final RegistrationImpl registrationImpl;
 
     // ---- write operations (admin only) ----
 
@@ -38,6 +44,17 @@ public class UserController {
         }
         User saved = userService.createUser(req.toUser(req.role()));
         return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(saved));
+    }
+
+    // An admin invites a teacher or another admin by email. The invited person chooses their own
+    // account name and password through the link, so the admin never sees or sets a password.
+    @PostMapping("/invite")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<MessageResponse> inviteUser(@Valid @RequestBody InviteRequest req,
+                                                      @AuthenticationPrincipal User admin) {
+        registrationImpl.invite(req.name(), req.email(), req.role());
+        log.info("Admin '{}' invited a new {}", admin.getAccountName(), req.role());
+        return ResponseEntity.accepted().body(new MessageResponse("Invitation sent to " + req.email()));
     }
 
     @PutMapping("/{id}")

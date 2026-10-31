@@ -10,6 +10,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -37,6 +38,18 @@ public class User implements UserDetails {
     // Used for the registration email. Optional because admin-created accounts may have none.
     @Column(unique = true)
     String email;
+
+    // Optional. Entered by the person themselves when they finish creating the account.
+    @Column(length = 20)
+    String phoneNumber;
+
+    // BCrypt hash of the password that was replaced last. Only used to tell someone who types their
+    // old password that it was changed recently (instead of a plain "wrong password").
+    @Column(length = 100)
+    String previousPasswordHash;
+
+    // When the password was last changed. Sessions (JWTs) issued before this moment stop working.
+    Instant passwordChangedAt;
 
     // BCrypt hash, never the raw password
     @Column(nullable = false)

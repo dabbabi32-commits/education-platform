@@ -4,12 +4,17 @@ import com.example.education_platform.Model.Grade;
 import com.example.education_platform.Model.Role;
 import com.example.education_platform.Model.Subject;
 import com.example.education_platform.Model.User;
+import com.example.education_platform.Model.Video;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 // Request/response objects. The entity is never exposed directly, so the password hash
@@ -32,9 +37,85 @@ public final class Dtos {
     public record CompleteRegistrationRequest(
             @NotBlank String token,
             @NotBlank @Size(min = 3, max = 30) String accountName,
-            @NotBlank String password) {}
+            @NotBlank String password,
+            // Optional: digits and spaces with an optional leading +
+            @Pattern(regexp = "^$|^\\+?[0-9 ]{6,20}$",
+                    message = "phone number can only contain digits, spaces and an optional leading +")
+            String phoneNumber) {}
 
     public record MessageResponse(String message) {}
+
+    // ---- admin invites a TEACHER or another ADMIN: they finish the account themselves ----
+
+    public record InviteRequest(
+            @NotBlank @Size(max = 100) String name,
+            @NotBlank @Email @Size(max = 254) String email,
+            @NotNull Role role) {}
+
+    // ---- forgot password ----
+
+    // Step 1: the account name; the answer is a masked email such as *****abc@gmail.com
+    public record PasswordHintRequest(@NotBlank String accountName) {}
+
+    public record PasswordHintResponse(String maskedEmail) {}
+
+    // Step 2: account name + the full email used when the account was created
+    public record ForgotPasswordRequest(
+            @NotBlank String accountName,
+            @NotBlank @Email String email) {}
+
+    public record ResetInfoResponse(String accountName) {}
+
+    // Step 3: the link's token + the new password (no password rules for now)
+    public record ResetPasswordRequest(
+            @NotBlank String token,
+            @NotBlank String newPassword) {}
+
+    // ---- videos ----
+
+    // The "metadata" part of the multipart upload (the video file is the other part)
+    public record CreateVideoRequest(
+            @NotBlank @Size(max = 200) String title,
+            @Size(max = 2000) String description,
+            @NotNull Subject subject,
+            @NotNull Grade grade,
+            List<Long> prerequisiteIds) {}
+
+    public record VideoSummary(Long id, String title) {}
+
+    // watched / locked / missingPrerequisites are about the person asking (only students are ever locked)
+    public record VideoResponse(
+            Long id,
+            String title,
+            String description,
+            Subject subject,
+            Grade grade,
+            Long uploaderId,
+            String uploaderName,
+            List<VideoSummary> prerequisites,
+            boolean watched,
+            boolean locked,
+            List<VideoSummary> missingPrerequisites,
+            long sizeBytes,
+            Instant createdAt) {
+
+        public static VideoResponse from(Video v, Set<Long> watchedIds, boolean enforcePrerequisites) {
+            List<VideoSummary> prerequisites = v.getPrerequisites().stream()
+                    .sorted(Comparator.comparing(Video::getTitle))
+                    .map(p -> new VideoSummary(p.getId(), p.getTitle()))
+                    .toList();
+            List<VideoSummary> missing = enforcePrerequisites
+                    ? prerequisites.stream().filter(p -> !watchedIds.contains(p.id())).toList()
+                    : List.of();
+            return new VideoResponse(v.getId(), v.getTitle(), v.getDescription(), v.getSubject(), v.getGrade(),
+                    v.getUploader().getId(), v.getUploader().getName(), prerequisites,
+                    watchedIds.contains(v.getId()), !missing.isEmpty(), missing,
+                    v.getSizeBytes(), v.getCreatedAt());
+        }
+    }
+
+    // The token goes in the video link: .../videos/{id}/stream?token=...
+    public record PlaybackResponse(String token, Instant expiresAt) {}
 
     // ---- admin: create a user directly (POST /api/users) ----
 
@@ -88,13 +169,14 @@ public final class Dtos {
             String name,
             String accountName,
             String email,
+            String phoneNumber,
             Role role,
             Set<Grade> grades,
             Set<Subject> subjects) {
 
         public static UserResponse from(User u) {
-            return new UserResponse(u.getId(), u.getName(), u.getAccountName(), u.getEmail(), u.getRole(),
-                    new HashSet<>(u.getGrades()), new HashSet<>(u.getSubjects()));
+            return new UserResponse(u.getId(), u.getName(), u.getAccountName(), u.getEmail(), u.getPhoneNumber(),
+                    u.getRole(), new HashSet<>(u.getGrades()), new HashSet<>(u.getSubjects()));
         }
     }
 
