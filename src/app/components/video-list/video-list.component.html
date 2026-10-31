@@ -1,0 +1,69 @@
+<main class="page top">
+  <section class="card wide">
+    <div class="row-between">
+      <h1>Videos</h1>
+      @if (canUpload()) {
+        <a class="button-link" routerLink="/videos/upload">Upload a video</a>
+      }
+    </div>
+
+    <div class="filters">
+      <div class="field">
+        <label for="subject">Subject</label>
+        <select id="subject" (change)="onSubjectChange($event)">
+          <option value="" [selected]="subject() === ''">All subjects</option>
+          @for (s of subjects; track s) {
+            <option [value]="s" [selected]="subject() === s">{{ subjectLabel(s) }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="grade">Grade</label>
+        <select id="grade" (change)="onGradeChange($event)">
+          <option value="" [selected]="grade() === ''">All grades</option>
+          @for (g of grades; track g) {
+            <option [value]="g" [selected]="grade() === g">{{ gradeLabel(g) }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    @if (error()) {
+      <div class="alert error" role="alert">{{ error() }}</div>
+    }
+
+    @if (loading()) {
+      <p class="subtitle">Loading…</p>
+    } @else if (items().length === 0) {
+      <p class="subtitle">No videos yet.</p>
+    } @else {
+      <ul class="video-list">
+        @for (v of items(); track v.id) {
+          <li class="video-item" [class.locked]="v.locked">
+            <div class="video-main">
+              <a class="video-title" [routerLink]="['/videos', v.id]">{{ v.title }}</a>
+              <p class="meta">
+                {{ subjectLabel(v.subject) }} · {{ gradeLabel(v.grade) }} · by {{ v.uploaderName }} · {{ formatSize(v.sizeBytes) }}
+              </p>
+              @if (v.locked) {
+                <p class="meta">
+                  Locked. Watch first:
+                  @for (m of v.missingPrerequisites; track m.id; let last = $last) {
+                    <a [routerLink]="['/videos', m.id]">{{ m.title }}</a>@if (!last) {, }
+                  }
+                </p>
+              }
+            </div>
+            @if (v.watched) {
+              <span class="badge done">Watched</span>
+            } @else if (v.locked) {
+              <span class="badge lock">Locked</span>
+            }
+          </li>
+        }
+      </ul>
+    }
+
+    <p class="footer-link"><a routerLink="/home">Back to home</a></p>
+  </section>
+</main>

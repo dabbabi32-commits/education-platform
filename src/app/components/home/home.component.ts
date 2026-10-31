@@ -18,6 +18,14 @@ export class HomeComponent {
     return this.auth.hasRole('ADMIN');
   }
 
+  protected canWatch(): boolean {
+    return this.auth.hasAnyRole(['STUDENT', 'TEACHER', 'ADMIN']);
+  }
+
+  protected canUpload(): boolean {
+    return this.auth.hasAnyRole(['ADMIN', 'TEACHER']);
+  }
+
   protected logout(): void {
     this.auth.logout();
     this.router.navigate(['/login']);

@@ -3,6 +3,12 @@
     @if (user(); as u) {
       <h1>Welcome {{ u.accountName }} ({{ u.role | titlecase }})</h1>
     }
+    @if (canWatch()) {
+      <p><a routerLink="/videos">Watch videos</a></p>
+    }
+    @if (canUpload()) {
+      <p><a routerLink="/videos/upload">Upload a video</a></p>
+    }
     @if (isAdmin()) {
       <p><a routerLink="/admin/invite">Invite a teacher or administrator</a></p>
     }

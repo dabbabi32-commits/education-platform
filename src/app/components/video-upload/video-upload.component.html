@@ -1,0 +1,79 @@
+<main class="page top">
+  <section class="card wide">
+    <h1>Upload a video</h1>
+    <p class="subtitle">MP4 or WebM, up to 500 MB.</p>
+
+    @if (error()) {
+      <div class="alert error" role="alert">{{ error() }}</div>
+    }
+
+    <form (submit)="onSubmit($event)">
+      <div class="field">
+        <label for="title">Title</label>
+        <input id="title" type="text" maxlength="200"
+               [value]="title()" (input)="title.set($any($event.target).value)" />
+      </div>
+
+      <div class="field">
+        <label for="description">Description <span class="optional">(optional)</span></label>
+        <textarea id="description" rows="4" maxlength="2000"
+                  [value]="description()" (input)="description.set($any($event.target).value)"></textarea>
+      </div>
+
+      <div class="filters">
+        <div class="field">
+          <label for="subject">Subject</label>
+          <select id="subject" (change)="subject.set($any($event.target).value)">
+            @for (s of subjects; track s) {
+              <option [value]="s" [selected]="subject() === s">{{ subjectLabel(s) }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="grade">Grade</label>
+          <select id="grade" (change)="grade.set($any($event.target).value)">
+            @for (g of grades; track g) {
+              <option [value]="g" [selected]="grade() === g">{{ gradeLabel(g) }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <fieldset class="prereq-box">
+        <legend>Videos to watch first <span class="optional">(optional)</span></legend>
+        @if (existing().length === 0) {
+          <p class="meta">There are no videos yet, so there is nothing to choose.</p>
+        } @else {
+          @for (v of existing(); track v.id) {
+            <label class="check">
+              <input type="checkbox" [checked]="isSelected(v.id)"
+                     (change)="togglePrerequisite(v.id, $any($event.target).checked)" />
+              {{ v.title }} <span class="meta">({{ subjectLabel(v.subject) }}, {{ gradeLabel(v.grade) }})</span>
+            </label>
+          }
+        }
+      </fieldset>
+
+      <div class="field">
+        <label for="file">Video file</label>
+        <input id="file" type="file" accept="video/mp4,video/webm" (change)="onFileChange($event)" />
+        @if (file(); as f) {
+          <span class="meta">{{ f.name }} · {{ formatSize(f.size) }}</span>
+        }
+      </div>
+
+      @if (progress() !== null) {
+        <div class="progress-row">
+          <progress max="100" [value]="progress()"></progress>
+          <span>{{ progress() }}%</span>
+        </div>
+      }
+
+      <button type="submit" class="primary" [disabled]="loading()">
+        {{ loading() ? 'Uploading…' : 'Upload' }}
+      </button>
+    </form>
+
+    <p class="footer-link"><a routerLink="/videos">Back to the videos</a></p>
+  </section>
+</main>

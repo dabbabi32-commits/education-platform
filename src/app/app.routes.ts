@@ -6,6 +6,9 @@ import { InviteUserComponent } from './components/invite-user/invite-user.compon
 import { LoginComponent } from './components/login/login.component';
 import { RegisterRequestComponent } from './components/register-request/register-request.component';
 import { ResetPasswordComponent } from './components/reset-password/reset-password.component';
+import { VideoListComponent } from './components/video-list/video-list.component';
+import { VideoUploadComponent } from './components/video-upload/video-upload.component';
+import { VideoWatchComponent } from './components/video-watch/video-watch.component';
 import { authGuard, roleGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
@@ -20,6 +23,10 @@ export const routes: Routes = [
   { path: 'home', component: HomeComponent, canActivate: [authGuard] },
   // Admin only: the roleGuard hides the page, the backend is what really enforces it
   { path: 'admin/invite', component: InviteUserComponent, canActivate: [roleGuard('ADMIN')] },
+  // Videos. 'videos/upload' must stay above 'videos/:id', or "upload" would be read as a video id.
+  { path: 'videos', component: VideoListComponent, canActivate: [roleGuard('STUDENT', 'TEACHER', 'ADMIN')] },
+  { path: 'videos/upload', component: VideoUploadComponent, canActivate: [roleGuard('ADMIN', 'TEACHER')] },
+  { path: 'videos/:id', component: VideoWatchComponent, canActivate: [roleGuard('STUDENT', 'TEACHER', 'ADMIN')] },
   { path: '', pathMatch: 'full', redirectTo: 'home' },
   { path: '**', redirectTo: 'home' },
 ];
