@@ -3,8 +3,10 @@ package com.example.education_platform.Controller;
 import com.example.education_platform.DTO.Dtos.InviteRequest;
 import com.example.education_platform.DTO.Dtos.MessageResponse;
 import com.example.education_platform.DTO.Dtos.RegisterRequest;
+import com.example.education_platform.DTO.Dtos.UpdateStatusRequest;
 import com.example.education_platform.DTO.Dtos.UpdateUserRequest;
 import com.example.education_platform.DTO.Dtos.UserResponse;
+import com.example.education_platform.Model.AccountStatus;
 import com.example.education_platform.Model.Grade;
 import com.example.education_platform.Model.Role;
 import com.example.education_platform.Model.Subject;
@@ -63,9 +65,19 @@ public class UserController {
         return UserResponse.from(userService.updateUser(id, req.toUser()));
     }
 
+    // Activate or deactivate a student. PUT and not PATCH, because the CORS settings allow PUT.
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserResponse changeStatus(@PathVariable Long id, @Valid @RequestBody UpdateStatusRequest req) {
+        return UserResponse.from(userService.changeAccountStatus(id, req.status()));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteUser(@PathVariable Long id, @AuthenticationPrincipal User admin) {
+        if (admin.getId().equals(id)) {
+            throw new IllegalArgumentException("You cannot delete your own account");
+        }
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
     }
@@ -77,10 +89,12 @@ public class UserController {
         return UserResponse.from(current);
     }
 
+    // Optional filters for the admin "Users" page: ?role=STUDENT&status=PENDING
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public List<UserResponse> getAllUsers() {
-        return toResponses(userService.getAllUsers());
+    public List<UserResponse> getAllUsers(@RequestParam(required = false) Role role,
+                                          @RequestParam(required = false) AccountStatus status) {
+        return toResponses(userService.search(role, status));
     }
 
     @GetMapping("/{id}")

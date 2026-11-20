@@ -1,16 +1,22 @@
 package com.example.education_platform.ServiceImlpl;
 
+import com.example.education_platform.Model.AccountStatus;
 import com.example.education_platform.Model.Grade;
 import com.example.education_platform.Model.Role;
 import com.example.education_platform.Model.Subject;
 import com.example.education_platform.Model.User;
+import com.example.education_platform.Repo.PairingCodeRepo;
+import com.example.education_platform.Repo.ParentLinkRepo;
 import com.example.education_platform.Repo.UserRepo;
 import com.example.education_platform.Repo.VideoRepo;
 import com.example.education_platform.Repo.VideoWatchRepo;
 import com.example.education_platform.Service.DuplicateAccountException;
+import com.example.education_platform.Service.EmailService;
 import com.example.education_platform.Service.UserService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +27,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserImpl implements UserService {
@@ -29,6 +36,9 @@ public class UserImpl implements UserService {
     private final PasswordEncoder passwordEncoder;
     private final VideoRepo videoRepo;
     private final VideoWatchRepo videoWatchRepo;
+    private final EmailService emailService;
+    private final ParentLinkRepo parentLinkRepo;
+    private final PairingCodeRepo pairingCodeRepo;
 
     // How long a replaced password still triggers the "changed recently" message at login
     @Value("${app.password.recent-days:7}")
@@ -46,6 +56,9 @@ public class UserImpl implements UserService {
         }
         if (user.getEmail() != null && userRepo.existsByEmail(user.getEmail())) {
             throw new DuplicateAccountException("An account with this email already exists");
+        }
+        if (user.getStatusChangedAt() == null) {
+            user.setStatusChangedAt(Instant.now());
         }
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         return userRepo.save(user);
@@ -105,6 +118,44 @@ public class UserImpl implements UserService {
     }
 
     @Override
+    @Transactional
+    public User changeAccountStatus(Long id, AccountStatus status) {
+        User user = userRepo.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("User " + id + " not found"));
+        if (user.getRole() != Role.STUDENT) {
+            throw new IllegalArgumentException("Only student accounts have an activation status");
+        }
+        if (status == AccountStatus.PENDING) {
+            throw new IllegalArgumentException("An account cannot be put back in the pending state");
+        }
+        if (user.getAccountStatus() == status) {
+            return user;
+        }
+
+        user.setAccountStatus(status);
+        user.setStatusChangedAt(Instant.now());
+        user.setFirstWarningSentAt(null);
+        user.setFinalWarningSentAt(null);
+        User saved = userRepo.save(user);
+
+        if (status == AccountStatus.ACTIVE && saved.getEmail() != null) {
+            try {
+                emailService.sendAccountActivatedEmail(saved.getEmail(), saved.getName());
+            } catch (MailException e) {
+                // The account is active either way: a failed email must not undo the activation
+                log.error("Could not send the activation email", e);
+            }
+        }
+        return saved;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<User> search(Role role, AccountStatus status) {
+        return userRepo.search(role, status);
+    }
+
+    @Override
     public Optional<User> getUserById(Long id) {
         return userRepo.findById(id);
     }
@@ -124,6 +175,8 @@ public class UserImpl implements UserService {
             throw new IllegalArgumentException("This user has uploaded videos. Delete those videos first.");
         }
         videoWatchRepo.deleteByUserId(id); // the student's watch history goes with the account
+        parentLinkRepo.deleteByParentIdOrStudentId(id, id); // links with parents or children
+        pairingCodeRepo.deleteByOwnerId(id);
         userRepo.deleteById(id);
     }
 

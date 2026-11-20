@@ -1,12 +1,15 @@
 package com.example.education_platform.ServiceImlpl;
 
 import com.example.education_platform.DTO.Dtos.CreateVideoRequest;
+import com.example.education_platform.Model.AccountStatus;
+import com.example.education_platform.Model.Chapter;
 import com.example.education_platform.Model.Grade;
 import com.example.education_platform.Model.Role;
 import com.example.education_platform.Model.Subject;
 import com.example.education_platform.Model.User;
 import com.example.education_platform.Model.Video;
 import com.example.education_platform.Model.VideoWatch;
+import com.example.education_platform.Repo.ChapterRepo;
 import com.example.education_platform.Repo.VideoRepo;
 import com.example.education_platform.Repo.VideoWatchRepo;
 import com.example.education_platform.Service.VideoAccessException;
@@ -17,9 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
-import java.util.Comparator;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -30,7 +35,12 @@ public class VideoImpl {
 
     public record StreamInfo(Resource resource, String contentType) {}
 
+    // What the sidebar shows: chapters with their videos, plus the videos that have no chapter
+    public record ChapterGroup(Chapter chapter, List<Video> videos) {}
+    public record LibraryData(List<ChapterGroup> chapters, List<Video> otherVideos) {}
+
     private final VideoRepo videoRepo;
+    private final ChapterRepo chapterRepo;
     private final VideoWatchRepo watchRepo;
     private final VideoStorageImpl storage;
     private final PlaybackTokenImpl playbackTokens;
@@ -38,11 +48,19 @@ public class VideoImpl {
     @Transactional
     public Video upload(User uploader, CreateVideoRequest meta, MultipartFile file) {
         // Check everything BEFORE writing the file, so a bad request leaves nothing behind
-        Set<Video> prerequisites = new HashSet<>();
-        if (meta.prerequisiteIds() != null) {
-            for (Long id : new HashSet<>(meta.prerequisiteIds())) {
-                prerequisites.add(videoRepo.findById(id).orElseThrow(
-                        () -> new IllegalArgumentException("Prerequisite video " + id + " does not exist")));
+        Chapter chapter = null;
+        if (meta.subject() == Subject.OTHER) {
+            if (meta.chapterId() != null) {
+                throw new IllegalArgumentException("Videos with the subject OTHER do not belong to a chapter");
+            }
+        } else {
+            if (meta.chapterId() == null) {
+                throw new IllegalArgumentException("Please choose a chapter: every subject except OTHER needs one");
+            }
+            chapter = chapterRepo.findById(meta.chapterId())
+                    .orElseThrow(() -> new IllegalArgumentException("The chapter does not exist"));
+            if (chapter.getSubject() != meta.subject() || chapter.getGrade() != meta.grade()) {
+                throw new IllegalArgumentException("The chapter belongs to a different subject or grade");
             }
         }
 
@@ -53,8 +71,8 @@ public class VideoImpl {
             video.setDescription(meta.description() == null ? "" : meta.description().trim());
             video.setSubject(meta.subject());
             video.setGrade(meta.grade());
+            video.setChapter(chapter);
             video.setUploader(uploader);
-            video.setPrerequisites(prerequisites);
             video.setStoredFileName(stored.fileName());
             video.setContentType(stored.contentType());
             video.setSizeBytes(stored.size());
@@ -66,7 +84,44 @@ public class VideoImpl {
         }
     }
 
-    // A video for grade ALL shows up whatever grade is asked for
+    // Students only ever get THEIR grade (plus videos for ALL grades that have no chapter).
+    // Teachers and admins can filter by grade and subject. A student without a grade sees nothing.
+    @Transactional(readOnly = true)
+    public LibraryData library(User viewer, Subject subject, Grade grade) {
+        Grade filterGrade = (grade == Grade.ALL) ? null : grade;
+        if (viewer.getRole() == Role.STUDENT) {
+            filterGrade = studentGrade(viewer);
+            if (filterGrade == null) {
+                return new LibraryData(List.of(), List.of());
+            }
+        }
+        final Grade gradeFilter = filterGrade;
+
+        // A student who is not active (waiting for activation, or subscription over) only gets the OTHER videos
+        boolean restricted = viewer.getRole() == Role.STUDENT && viewer.getAccountStatus() != AccountStatus.ACTIVE;
+
+        List<Chapter> chapters = (subject == Subject.OTHER || restricted)
+                ? List.of()
+                : chapterRepo.search(subject, gradeFilter);
+
+        Map<Long, List<Video>> byChapter = new HashMap<>();
+        List<Video> other = new ArrayList<>();
+        for (Video video : videoRepo.search(subject)) { // oldest first
+            if (video.getChapter() != null) {
+                byChapter.computeIfAbsent(video.getChapter().getId(), k -> new ArrayList<>()).add(video);
+            } else if ((!restricted || video.getSubject() == Subject.OTHER)
+                    && (gradeFilter == null || video.getGrade() == gradeFilter || video.getGrade() == Grade.ALL)) {
+                other.add(video);
+            }
+        }
+
+        List<ChapterGroup> groups = chapters.stream()
+                .map(c -> new ChapterGroup(c, byChapter.getOrDefault(c.getId(), List.of())))
+                .toList();
+        return new LibraryData(groups, other);
+    }
+
+    // All videos (teachers and admins)
     @Transactional(readOnly = true)
     public List<Video> list(Subject subject, Grade grade) {
         List<Video> videos = videoRepo.search(subject);
@@ -84,6 +139,14 @@ public class VideoImpl {
                 .orElseThrow(() -> new NoSuchElementException("Video " + id + " not found"));
     }
 
+    // Like get(), but a student cannot open a video of another grade
+    @Transactional(readOnly = true)
+    public Video getFor(User viewer, Long id) {
+        Video video = get(id);
+        requireVisible(viewer, video);
+        return video;
+    }
+
     @Transactional(readOnly = true)
     public Set<Long> watchedIds(Long userId) {
         return new HashSet<>(watchRepo.findVideoIdsByUserId(userId));
@@ -94,11 +157,11 @@ public class VideoImpl {
         return videoRepo.findAllById(watchRepo.findVideoIdsByUserId(userId));
     }
 
-    // Step 1 of watching: the server checks the prerequisites, then hands out a short-lived link
+    // Step 1 of watching: the server checks grade, status and the order of the chapter, then hands out a short-lived link
     @Transactional(readOnly = true)
     public PlaybackTokenImpl.Token startPlayback(User user, Long videoId) {
         Video video = get(videoId);
-        requireUnlocked(user, video);
+        requireAccess(user, video);
         return playbackTokens.create(user.getId(), videoId);
     }
 
@@ -112,11 +175,11 @@ public class VideoImpl {
         return new StreamInfo(storage.load(video.getStoredFileName()), video.getContentType());
     }
 
-    // Called by the player when the video ends. Students only: it is what unlocks the next videos.
+    // Called by the player when the video ends. Students only: it is what unlocks the next video.
     @Transactional
     public void markWatched(User student, Long videoId) {
         Video video = get(videoId);
-        requireUnlocked(student, video);
+        requireAccess(student, video);
         if (!watchRepo.existsByUserIdAndVideoId(student.getId(), videoId)) {
             VideoWatch watch = new VideoWatch();
             watch.setUserId(student.getId());
@@ -133,33 +196,69 @@ public class VideoImpl {
         if (actor.getRole() != Role.ADMIN && !isOwner) {
             throw new VideoAccessException("NOT_YOUR_VIDEO", "You can only delete your own videos");
         }
-        List<Video> dependents = videoRepo.findAllByPrerequisitesContaining(video);
-        if (!dependents.isEmpty()) {
-            throw new IllegalArgumentException("This video is a prerequisite of: " + titles(dependents)
-                    + ". Delete those videos first.");
-        }
         watchRepo.deleteByVideoId(id);
         videoRepo.delete(video);
         storage.delete(video.getStoredFileName());
     }
 
-    // Prerequisites that this set of watched videos does not cover yet
-    public List<Video> missingPrerequisites(Video video, Set<Long> watchedIds) {
-        return video.getPrerequisites().stream()
-                .filter(p -> !watchedIds.contains(p.getId()))
-                .sorted(Comparator.comparing(Video::getTitle))
+    // The videos that come before this one in its chapter. Videos without a chapter have none.
+    @Transactional(readOnly = true)
+    public List<Video> previousVideos(Video video) {
+        if (video.getChapter() == null) {
+            return List.of();
+        }
+        List<Video> previous = new ArrayList<>();
+        for (Video v : videoRepo.findAllByChapterIdOrderByCreatedAtAscIdAsc(video.getChapter().getId())) {
+            if (v.getId().equals(video.getId())) {
+                break;
+            }
+            previous.add(v);
+        }
+        return previous;
+    }
+
+    // The previous videos of the chapter that these watched videos do not cover: while there are some, the video is locked
+    @Transactional(readOnly = true)
+    public List<Video> blockedBy(Video video, Set<Long> watchedIds) {
+        return previousVideos(video).stream()
+                .filter(v -> !watchedIds.contains(v.getId()))
                 .toList();
     }
 
-    // Only students are held back by prerequisites: teachers and admins can watch anything
-    private void requireUnlocked(User user, Video video) {
+    // The one grade of a student account (GRADE_7, GRADE_8 or GRADE_9), or null if none was set
+    static Grade studentGrade(User user) {
+        return user.getGrades().stream().filter(g -> g != Grade.ALL).findFirst().orElse(null);
+    }
+
+    // A student only sees videos of their own grade, or videos for ALL grades
+    private void requireVisible(User viewer, Video video) {
+        if (viewer.getRole() != Role.STUDENT) {
+            return;
+        }
+        Grade grade = studentGrade(viewer);
+        boolean allowed = grade != null && (video.getGrade() == grade || video.getGrade() == Grade.ALL);
+        if (!allowed) {
+            throw new VideoAccessException("NOT_YOUR_GRADE", "This video is not part of your grade");
+        }
+        // Pending or deactivated students may only watch the OTHER videos (how to use the platform, payment...)
+        if (viewer.getAccountStatus() != AccountStatus.ACTIVE && video.getSubject() != Subject.OTHER) {
+            String reason = viewer.getAccountStatus() == AccountStatus.PENDING
+                    ? "Your account is waiting for activation. Only the Other videos are available until then."
+                    : "Your subscription has ended. Only the Other videos are available.";
+            throw new VideoAccessException("ACCOUNT_NOT_ACTIVE", reason);
+        }
+    }
+
+    // Grade and status first, then the order of the chapter. Teachers and admins can watch anything.
+    private void requireAccess(User user, Video video) {
         if (user.getRole() != Role.STUDENT) {
             return;
         }
-        List<Video> missing = missingPrerequisites(video, watchedIds(user.getId()));
-        if (!missing.isEmpty()) {
-            throw new VideoAccessException("PREREQUISITES_MISSING",
-                    "Watch these videos first: " + titles(missing));
+        requireVisible(user, video);
+        List<Video> blocked = blockedBy(video, watchedIds(user.getId()));
+        if (!blocked.isEmpty()) {
+            throw new VideoAccessException("PREVIOUS_VIDEOS_MISSING",
+                    "Watch the previous videos of this chapter first: " + titles(blocked));
         }
     }
 

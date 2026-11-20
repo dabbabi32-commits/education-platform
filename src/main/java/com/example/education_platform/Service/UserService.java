@@ -1,5 +1,6 @@
 package com.example.education_platform.Service;
 
+import com.example.education_platform.Model.AccountStatus;
 import com.example.education_platform.Model.Grade;
 import com.example.education_platform.Model.Role;
 import com.example.education_platform.Model.Subject;
@@ -17,6 +18,12 @@ public interface UserService {
 
     // True if rawPassword is the password that was replaced during the last few days
     boolean isRecentlyReplacedPassword(String accountName, String rawPassword);
+
+    // Admin: ACTIVE or DISABLED, for a student only. A student who becomes ACTIVE gets an email.
+    User changeAccountStatus(Long id, AccountStatus status);
+
+    // Both filters are optional
+    List<User> search(Role role, AccountStatus status);
 
     Optional<User> getUserById(Long id);
     Optional<User> getUserByAccountName(String accountName);

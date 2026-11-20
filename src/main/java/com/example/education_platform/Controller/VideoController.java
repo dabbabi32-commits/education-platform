@@ -1,8 +1,11 @@
 package com.example.education_platform.Controller;
 
+import com.example.education_platform.DTO.Dtos.ChapterWithVideos;
 import com.example.education_platform.DTO.Dtos.CreateVideoRequest;
+import com.example.education_platform.DTO.Dtos.LibraryResponse;
 import com.example.education_platform.DTO.Dtos.PlaybackResponse;
 import com.example.education_platform.DTO.Dtos.VideoResponse;
+import com.example.education_platform.DTO.Dtos.VideoSummary;
 import com.example.education_platform.Model.Grade;
 import com.example.education_platform.Model.Role;
 import com.example.education_platform.Model.Subject;
@@ -22,6 +25,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -51,14 +55,55 @@ public class VideoController {
         return ResponseEntity.noContent().build();
     }
 
-    // ---- browsing: students, teachers and admins (parents are not included for now) ----
-
+    // A flat list for teachers and admins. Students use /library, which only returns their grade.
     @GetMapping
-    @PreAuthorize("hasAnyRole('STUDENT','TEACHER','ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     public List<VideoResponse> list(@RequestParam(required = false) Subject subject,
                                     @RequestParam(required = false) Grade grade,
                                     @AuthenticationPrincipal User viewer) {
         return toResponses(videoImpl.list(subject, grade), viewer);
+    }
+
+    // ---- browsing: students, teachers and admins (parents are not included for now) ----
+
+    // The whole sidebar: chapters with their videos. Students always get their own grade, whatever
+    // "grade" says. Teachers and admins can filter by grade and subject.
+    @GetMapping("/library")
+    @PreAuthorize("hasAnyRole('STUDENT','TEACHER','ADMIN')")
+    public LibraryResponse library(@RequestParam(required = false) Subject subject,
+                                   @RequestParam(required = false) Grade grade,
+                                   @AuthenticationPrincipal User viewer) {
+        VideoImpl.LibraryData data = videoImpl.library(viewer, subject, grade);
+        boolean student = viewer.getRole() == Role.STUDENT;
+        Set<Long> watched = student ? videoImpl.watchedIds(viewer.getId()) : Set.of();
+
+        List<ChapterWithVideos> chapters = new ArrayList<>();
+        for (VideoImpl.ChapterGroup group : data.chapters()) {
+            // A video is locked while a video before it, in the same chapter, is not watched yet
+            List<VideoSummary> notWatchedYet = new ArrayList<>();
+            List<VideoResponse> videos = new ArrayList<>();
+            for (Video v : group.videos()) {
+                boolean done = watched.contains(v.getId());
+                List<VideoSummary> blocked = student ? List.copyOf(notWatchedYet) : List.of();
+                videos.add(VideoResponse.from(v, student, done, blocked));
+                if (!done) {
+                    notWatchedYet.add(new VideoSummary(v.getId(), v.getTitle()));
+                }
+            }
+            chapters.add(new ChapterWithVideos(
+                    group.chapter().getId(),
+                    group.chapter().getName(),
+                    group.chapter().getSubject(),
+                    group.chapter().getGrade(),
+                    group.chapter().getPosition(),
+                    videos));
+        }
+
+        // Videos without a chapter are never locked
+        List<VideoResponse> other = data.otherVideos().stream()
+                .map(v -> VideoResponse.from(v, student, watched.contains(v.getId()), List.of()))
+                .toList();
+        return new LibraryResponse(chapters, other);
     }
 
     // The videos this student has already watched
@@ -71,12 +116,12 @@ public class VideoController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('STUDENT','TEACHER','ADMIN')")
     public VideoResponse get(@PathVariable Long id, @AuthenticationPrincipal User viewer) {
-        return toResponse(videoImpl.get(id), viewer);
+        return toResponse(videoImpl.getFor(viewer, id), viewer);
     }
 
     // ---- watching ----
 
-    // Checks the prerequisites (403 PREREQUISITES_MISSING) and returns a short-lived token for the video link
+    // Checks grade, status and the order of the chapter (403) and returns a short-lived token for the video link
     @PostMapping("/{id}/playback")
     @PreAuthorize("hasAnyRole('STUDENT','TEACHER','ADMIN')")
     public PlaybackResponse startPlayback(@PathVariable Long id, @AuthenticationPrincipal User viewer) {
@@ -96,7 +141,7 @@ public class VideoController {
                 .body(info.resource());
     }
 
-    // Called when a student reaches the end of a video: this unlocks the videos that need it
+    // Called when a student reaches the end of a video: this unlocks the next one
     @PostMapping("/{id}/watched")
     @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<Void> markWatched(@PathVariable Long id, @AuthenticationPrincipal User student) {
@@ -106,16 +151,19 @@ public class VideoController {
 
     // ---- helpers ----
 
-    // Only students have a watch history and are held back by prerequisites
+    // Only students have a watch history and are held back by the order of the chapter
     private VideoResponse toResponse(Video video, User viewer) {
-        boolean student = viewer.getRole() == Role.STUDENT;
-        Set<Long> watched = student ? videoImpl.watchedIds(viewer.getId()) : Set.of();
-        return VideoResponse.from(video, watched, student);
+        if (viewer.getRole() != Role.STUDENT) {
+            return VideoResponse.from(video, false, false, List.of());
+        }
+        Set<Long> watched = videoImpl.watchedIds(viewer.getId());
+        List<VideoSummary> blocked = videoImpl.blockedBy(video, watched).stream()
+                .map(v -> new VideoSummary(v.getId(), v.getTitle()))
+                .toList();
+        return VideoResponse.from(video, true, watched.contains(video.getId()), blocked);
     }
 
     private List<VideoResponse> toResponses(List<Video> videos, User viewer) {
-        boolean student = viewer.getRole() == Role.STUDENT;
-        Set<Long> watched = student ? videoImpl.watchedIds(viewer.getId()) : Set.of();
-        return videos.stream().map(v -> VideoResponse.from(v, watched, student)).toList();
+        return videos.stream().map(v -> toResponse(v, viewer)).toList();
     }
 }

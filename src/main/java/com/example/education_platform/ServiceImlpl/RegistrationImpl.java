@@ -1,5 +1,7 @@
 package com.example.education_platform.ServiceImlpl;
 
+import com.example.education_platform.Model.AccountStatus;
+import com.example.education_platform.Model.Grade;
 import com.example.education_platform.Model.RegistrationToken;
 import com.example.education_platform.Model.Role;
 import com.example.education_platform.Model.User;
@@ -90,7 +92,7 @@ public class RegistrationImpl {
 
     // Step 2 (sign-up and invitations): account name + password. Creates the real user and burns the token.
     @Transactional
-    public User complete(String rawToken, String accountName, String password, String phoneNumber) {
+    public User complete(String rawToken, String accountName, String password, String phoneNumber, Grade grade) {
         RegistrationToken token = findValid(rawToken);
 
         User user = new User();
@@ -99,6 +101,18 @@ public class RegistrationImpl {
         user.setRole(token.getRole());
         user.setAccountName(accountName.trim());
         user.setPhoneNumber(normalizePhone(phoneNumber));
+
+        // A student has to say which grade they are in (one specific grade, never ALL)
+        if (token.getRole() == Role.STUDENT) {
+            if (grade == null || grade == Grade.ALL) {
+                throw new IllegalArgumentException("Please choose your grade");
+            }
+            user.getGrades().add(grade);
+
+            // New students wait for an admin before they get the chapters
+            user.setAccountStatus(AccountStatus.PENDING);
+            user.setStatusChangedAt(Instant.now());
+        }
         user.setPassword(password); // hashed by UserService.createUser
 
         // Throws if the account name is taken: the link stays valid so the person can pick another one

@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 
 @Repository
@@ -19,4 +20,8 @@ public interface VideoWatchRepo extends JpaRepository<VideoWatch, Long> {
     void deleteByVideoId(Long videoId);
 
     void deleteByUserId(Long userId);
+
+    // null if the student has not watched anything yet
+    @Query("select max(w.watchedAt) from VideoWatch w where w.userId = :userId")
+    Instant lastWatchedAt(@Param("userId") Long userId);
 }

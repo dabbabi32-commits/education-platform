@@ -2,10 +2,13 @@ package com.example.education_platform.Controller;
 
 import com.example.education_platform.Service.DuplicateAccountException;
 import com.example.education_platform.Service.InvalidRegistrationTokenException;
+import com.example.education_platform.Service.InvalidPairingCodeException;
 import com.example.education_platform.Service.InvalidResetTokenException;
 import com.example.education_platform.Service.PasswordChangedRecentlyException;
+import com.example.education_platform.Service.TooManyAttemptsException;
 import com.example.education_platform.Service.VideoAccessException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mail.MailException;
@@ -52,6 +55,23 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, Object>> tooLarge(MaxUploadSizeExceededException e) {
         return body(HttpStatus.valueOf(413), "The file is too large. Check the upload limit.", "FILE_TOO_LARGE");
+    }
+
+    @ExceptionHandler(InvalidPairingCodeException.class)
+    public ResponseEntity<Map<String, Object>> invalidPairingCode(InvalidPairingCodeException e) {
+        return body(HttpStatus.BAD_REQUEST, e.getMessage(), "INVALID_PAIRING_CODE");
+    }
+
+    @ExceptionHandler(TooManyAttemptsException.class)
+    public ResponseEntity<Map<String, Object>> tooManyAttempts(TooManyAttemptsException e) {
+        return body(HttpStatus.TOO_MANY_REQUESTS, e.getMessage(), "TOO_MANY_ATTEMPTS");
+    }
+
+    // For example two people linking the same student at the same moment
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> conflict(DataIntegrityViolationException e) {
+        log.warn("Data integrity violation", e);
+        return body(HttpStatus.CONFLICT, "This change conflicts with existing data. Please reload and try again.", null);
     }
 
     @ExceptionHandler(MailException.class)

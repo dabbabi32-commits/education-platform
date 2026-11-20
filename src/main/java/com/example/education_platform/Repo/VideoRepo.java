@@ -12,11 +12,14 @@ import java.util.List;
 @Repository
 public interface VideoRepo extends JpaRepository<Video, Long> {
 
-    @Query("select v from Video v where (:subject is null or v.subject = :subject) order by v.createdAt desc")
+    // Oldest first: that is the order videos appear in inside a chapter
+    @Query("select v from Video v where (:subject is null or v.subject = :subject) order by v.createdAt asc, v.id asc")
     List<Video> search(@Param("subject") Subject subject);
+
+    // The videos of one chapter, in the order a student has to watch them
+    List<Video> findAllByChapterIdOrderByCreatedAtAscIdAsc(Long chapterId);
 
     boolean existsByUploaderId(Long uploaderId);
 
-    // Videos that list the given video as a prerequisite
-    List<Video> findAllByPrerequisitesContaining(Video prerequisite);
+    boolean existsByChapterId(Long chapterId);
 }

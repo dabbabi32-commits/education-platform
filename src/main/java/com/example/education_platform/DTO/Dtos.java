@@ -1,5 +1,7 @@
 package com.example.education_platform.DTO;
 
+import com.example.education_platform.Model.AccountStatus;
+import com.example.education_platform.Model.Chapter;
 import com.example.education_platform.Model.Grade;
 import com.example.education_platform.Model.Role;
 import com.example.education_platform.Model.Subject;
@@ -41,7 +43,9 @@ public final class Dtos {
             // Optional: digits and spaces with an optional leading +
             @Pattern(regexp = "^$|^\\+?[0-9 ]{6,20}$",
                     message = "phone number can only contain digits, spaces and an optional leading +")
-            String phoneNumber) {}
+            String phoneNumber,
+            // Required for students (GRADE_7, GRADE_8 or GRADE_9). Ignored for the other roles.
+            Grade grade) {}
 
     public record MessageResponse(String message) {}
 
@@ -79,43 +83,94 @@ public final class Dtos {
             @Size(max = 2000) String description,
             @NotNull Subject subject,
             @NotNull Grade grade,
-            List<Long> prerequisiteIds) {}
+            // Required unless the subject is OTHER
+            Long chapterId) {}
 
     public record VideoSummary(Long id, String title) {}
 
-    // watched / locked / missingPrerequisites are about the person asking (only students are ever locked)
+    // watched / locked / blockedBy are about the person asking. A student can only watch a video of a chapter
+    // after watching all the videos before it in that chapter: blockedBy lists the ones not watched yet.
+    // For students, uploaderId, uploaderName and sizeBytes are null: the server does not send them at all.
     public record VideoResponse(
             Long id,
             String title,
             String description,
             Subject subject,
             Grade grade,
+            Long chapterId,
+            String chapterName,
             Long uploaderId,
             String uploaderName,
-            List<VideoSummary> prerequisites,
             boolean watched,
             boolean locked,
-            List<VideoSummary> missingPrerequisites,
-            long sizeBytes,
+            List<VideoSummary> blockedBy,
+            Long sizeBytes,
             Instant createdAt) {
 
-        public static VideoResponse from(Video v, Set<Long> watchedIds, boolean enforcePrerequisites) {
-            List<VideoSummary> prerequisites = v.getPrerequisites().stream()
-                    .sorted(Comparator.comparing(Video::getTitle))
-                    .map(p -> new VideoSummary(p.getId(), p.getTitle()))
-                    .toList();
-            List<VideoSummary> missing = enforcePrerequisites
-                    ? prerequisites.stream().filter(p -> !watchedIds.contains(p.id())).toList()
-                    : List.of();
+        public static VideoResponse from(Video v, boolean student, boolean watched, List<VideoSummary> blockedBy) {
+            Chapter chapter = v.getChapter();
             return new VideoResponse(v.getId(), v.getTitle(), v.getDescription(), v.getSubject(), v.getGrade(),
-                    v.getUploader().getId(), v.getUploader().getName(), prerequisites,
-                    watchedIds.contains(v.getId()), !missing.isEmpty(), missing,
-                    v.getSizeBytes(), v.getCreatedAt());
+                    chapter == null ? null : chapter.getId(), chapter == null ? null : chapter.getName(),
+                    student ? null : v.getUploader().getId(),
+                    student ? null : v.getUploader().getName(),
+                    watched, !blockedBy.isEmpty(), blockedBy,
+                    student ? null : Long.valueOf(v.getSizeBytes()),
+                    v.getCreatedAt());
         }
     }
 
     // The token goes in the video link: .../videos/{id}/stream?token=...
     public record PlaybackResponse(String token, Instant expiresAt) {}
+
+    // ---- chapters ----
+
+    public record CreateChapterRequest(
+            @NotBlank @Size(max = 150) String name,
+            @NotNull Subject subject,
+            @NotNull Grade grade) {}
+
+    public record ChapterResponse(Long id, String name, Subject subject, Grade grade, int position) {
+        public static ChapterResponse from(Chapter c) {
+            return new ChapterResponse(c.getId(), c.getName(), c.getSubject(), c.getGrade(), c.getPosition());
+        }
+    }
+
+    // A chapter and the videos in it: what one entry of the sidebar needs
+    public record ChapterWithVideos(
+            Long id,
+            String name,
+            Subject subject,
+            Grade grade,
+            int position,
+            List<VideoResponse> videos) {}
+
+    // The whole sidebar in one answer. otherVideos = videos without a chapter (subject OTHER).
+    public record LibraryResponse(List<ChapterWithVideos> chapters, List<VideoResponse> otherVideos) {}
+
+    // ---- parent - student pairing ----
+
+    public record PairingCodeRequest(@NotBlank String code) {}
+
+    // code looks like ABCD-EFGH
+    public record PairingCodeResponse(String code, Instant expiresAt) {}
+
+    // What the other person sees before confirming: who owns the code
+    public record PairingPreview(String ownerName, Role ownerRole, Grade ownerGrade, String ownerEmailHint) {}
+
+    public record LinkedAccountResponse(Long linkId, Long accountId, String name, Role role, Grade grade, Instant linkedAt) {}
+
+    // What a parent sees about a child: counts only, never the titles of the videos
+    public record ChapterProgress(Long chapterId, String name, Subject subject, int totalVideos, int watchedVideos) {}
+
+    public record ChildProgress(
+            Long studentId,
+            String name,
+            Grade grade,
+            AccountStatus accountStatus,
+            int totalVideos,
+            int watchedVideos,
+            Instant lastWatchedAt,
+            List<ChapterProgress> chapters) {}
 
     // ---- admin: create a user directly (POST /api/users) ----
 
@@ -172,13 +227,19 @@ public final class Dtos {
             String phoneNumber,
             Role role,
             Set<Grade> grades,
-            Set<Subject> subjects) {
+            Set<Subject> subjects,
+            AccountStatus accountStatus,
+            Instant statusChangedAt) {
 
         public static UserResponse from(User u) {
             return new UserResponse(u.getId(), u.getName(), u.getAccountName(), u.getEmail(), u.getPhoneNumber(),
-                    u.getRole(), new HashSet<>(u.getGrades()), new HashSet<>(u.getSubjects()));
+                    u.getRole(), new HashSet<>(u.getGrades()), new HashSet<>(u.getSubjects()),
+                    u.getAccountStatus(), u.getStatusChangedAt());
         }
     }
+
+    // Admin: activate or deactivate a student (PENDING cannot be chosen)
+    public record UpdateStatusRequest(@NotNull AccountStatus status) {}
 
     public record AuthResponse(String token, UserResponse user) {}
 }

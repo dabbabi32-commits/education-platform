@@ -51,6 +51,23 @@ public class User implements UserDetails {
     // When the password was last changed. Sessions (JWTs) issued before this moment stop working.
     Instant passwordChangedAt;
 
+    // The column has its own default so the students that already exist stay ACTIVE when it is added
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, columnDefinition = "varchar(20) not null default 'ACTIVE'")
+    AccountStatus accountStatus = AccountStatus.ACTIVE;
+
+    // When the status last changed. For a pending student: when they signed up (starts the 2 month countdown).
+    Instant statusChangedAt;
+
+    // The two emails sent to a student who stays pending (see PendingAccountJob)
+    Instant firstWarningSentAt;
+    Instant finalWarningSentAt;
+
+    // Pairing codes: wrong tries are counted, and too many wrong ones lock the pairing for a while
+    @Column(columnDefinition = "int not null default 0")
+    int pairingFailedAttempts;
+    Instant pairingLockedUntil;
+
     // BCrypt hash, never the raw password
     @Column(nullable = false)
     String password;

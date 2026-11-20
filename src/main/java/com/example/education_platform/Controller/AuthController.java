@@ -65,7 +65,7 @@ public class AuthController {
     // Step 2: creates the account
     @PostMapping("/register/complete")
     public ResponseEntity<UserResponse> completeRegistration(@Valid @RequestBody CompleteRegistrationRequest req) {
-        User saved = registrationImpl.complete(req.token(), req.accountName(), req.password(), req.phoneNumber());
+        User saved = registrationImpl.complete(req.token(), req.accountName(), req.password(), req.phoneNumber(), req.grade());
         return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(saved));
     }
 

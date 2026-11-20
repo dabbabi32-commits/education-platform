@@ -15,7 +15,6 @@
 	<description>education_platform</description>
 
 	<properties>
-		<!-- If you get Lombok/compiler errors on 27, switch to 25 (LTS) -->
 		<java.version>22</java.version>
 	</properties>
 

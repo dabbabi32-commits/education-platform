@@ -8,8 +8,6 @@ import lombok.Setter;
 import lombok.experimental.FieldDefaults;
 
 import java.time.Instant;
-import java.util.HashSet;
-import java.util.Set;
 
 @Entity
 @Table(name = "videos")
@@ -37,17 +35,16 @@ public class Video {
     @Column(nullable = false)
     Grade grade;
 
+    // Required for every subject except OTHER. Then subject and grade are the chapter's.
+    // Inside a chapter, the videos are watched in the order they were uploaded.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "chapter_id")
+    Chapter chapter;
+
     // The teacher or admin who uploaded it
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "uploader_id", nullable = false)
     User uploader;
-
-    // Videos a student must have watched before this one unlocks
-    @ManyToMany
-    @JoinTable(name = "video_prerequisites",
-            joinColumns = @JoinColumn(name = "video_id"),
-            inverseJoinColumns = @JoinColumn(name = "prerequisite_id"))
-    Set<Video> prerequisites = new HashSet<>();
 
     // Random name of the file on disk. The name chosen by the uploader is never used as a path.
     @Column(nullable = false, unique = true)
