@@ -28,6 +28,18 @@
             <app-password-field label="Password" autocomplete="new-password" [(value)]="password" />
             <app-password-field label="Confirm password" autocomplete="new-password" [(value)]="confirmPassword" />
 
+            @if (isStudent()) {
+              <div class="field">
+                <label for="grade">Your grade</label>
+                <select id="grade" (change)="grade.set($any($event.target).value)">
+                  <option value="" [selected]="grade() === ''">Choose your grade…</option>
+                  @for (g of grades; track g) {
+                    <option [value]="g" [selected]="grade() === g">{{ gradeLabel(g) }}</option>
+                  }
+                </select>
+              </div>
+            }
+
             <div class="field">
               <label for="phone">Phone number <span class="optional">(optional)</span></label>
               <input id="phone" type="tel" autocomplete="tel" maxlength="20" placeholder="+216 12 345 678"

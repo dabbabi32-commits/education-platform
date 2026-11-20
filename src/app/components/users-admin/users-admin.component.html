@@ -1,0 +1,98 @@
+<section class="card wide xwide">
+  <h1>Users</h1>
+  <p class="subtitle">
+    New students wait here until you activate them. A student who stays pending for 2 months is deleted
+    automatically, after two reminder emails.
+  </p>
+
+  @if (success()) {
+    <div class="alert success" role="status">{{ success() }}</div>
+  }
+  @if (error()) {
+    <div class="alert error" role="alert">{{ error() }}</div>
+  }
+
+  <div class="filters">
+    <div class="field">
+      <label for="role">Role</label>
+      <select id="role" (change)="onRoleChange($event)">
+        <option value="" [selected]="role() === ''">All roles</option>
+        @for (r of roles; track r) {
+          <option [value]="r" [selected]="role() === r">{{ roleLabel(r) }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" (change)="onStatusChange($event)">
+        <option value="" [selected]="status() === ''">All statuses</option>
+        @for (s of statuses; track s) {
+          <option [value]="s" [selected]="status() === s">{{ accountStatusLabel(s) }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <p class="subtitle">Loading…</p>
+  } @else if (items().length === 0) {
+    <p class="subtitle">No account matches these filters.</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="users-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Account</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Role</th>
+            <th>Grade</th>
+            <th>Status</th>
+            <th>Since</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (u of items(); track u.id) {
+            <tr>
+              <td>{{ u.name }}</td>
+              <td>{{ u.accountName }}</td>
+              <td>{{ u.email ?? '—' }}</td>
+              <td>{{ u.phoneNumber ?? '—' }}</td>
+              <td>{{ roleLabel(u.role) }}</td>
+              <td>{{ u.role === 'STUDENT' ? gradeText(u) : '—' }}</td>
+              <td>
+                @if (u.role === 'STUDENT') {
+                  <span class="status-badge"
+                        [class.status-pending]="u.accountStatus === 'PENDING'"
+                        [class.status-active]="u.accountStatus === 'ACTIVE'"
+                        [class.status-disabled]="u.accountStatus === 'DISABLED'">
+                    {{ accountStatusLabel(u.accountStatus) }}
+                  </span>
+                } @else {
+                  —
+                }
+              </td>
+              <td>{{ u.statusChangedAt ? (u.statusChangedAt | date: 'mediumDate') : '—' }}</td>
+              <td>
+                <div class="row-actions">
+                  @if (u.role === 'STUDENT') {
+                    @if (u.accountStatus !== 'ACTIVE') {
+                      <button type="button" class="link" [disabled]="busyId() === u.id" (click)="activate(u)">Activate</button>
+                    } @else {
+                      <button type="button" class="link" [disabled]="busyId() === u.id" (click)="deactivate(u)">Deactivate</button>
+                    }
+                  }
+                  @if (!isMe(u)) {
+                    <button type="button" class="link danger" [disabled]="busyId() === u.id" (click)="remove(u)">Delete</button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

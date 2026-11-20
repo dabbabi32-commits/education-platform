@@ -1,9 +1,12 @@
 import { HttpEventType } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { GRADES, Grade } from '../../models/grade.model';
+import { Chapter } from '../../models/chapter.model';
+import { GRADES, Grade, SPECIFIC_GRADES } from '../../models/grade.model';
 import { SUBJECTS, Subject } from '../../models/subject.model';
-import { Video } from '../../models/video.model';
+import { AuthService } from '../../services/auth.service';
+import { ChapterService } from '../../services/chapter.service';
+import { LibraryService } from '../../services/library.service';
 import { VideoService } from '../../services/video.service';
 import { getErrorMessage } from '../../utils/error.util';
 import { formatSize, gradeLabel, subjectLabel } from '../../utils/label.util';
@@ -16,12 +19,14 @@ const MAX_SIZE_BYTES = 500 * 1024 * 1024;
   imports: [RouterLink],
   templateUrl: './video-upload.component.html',
 })
-export class VideoUploadComponent implements OnInit {
+export class VideoUploadComponent {
   private readonly videos = inject(VideoService);
+  private readonly chapterService = inject(ChapterService);
+  private readonly library = inject(LibraryService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
   protected readonly subjects = SUBJECTS;
-  protected readonly grades = GRADES;
   protected readonly subjectLabel = subjectLabel;
   protected readonly gradeLabel = gradeLabel;
   protected readonly formatSize = formatSize;
@@ -29,22 +34,60 @@ export class VideoUploadComponent implements OnInit {
   protected readonly title = signal('');
   protected readonly description = signal('');
   protected readonly subject = signal<Subject>('MATH');
-  protected readonly grade = signal<Grade>('ALL');
+  protected readonly grade = signal<Grade>('GRADE_7');
+  protected readonly chapterId = signal<number | null>(null);
   protected readonly file = signal<File | null>(null);
 
-  // The videos that can be chosen as prerequisites
-  protected readonly existing = signal<Video[]>([]);
-  protected readonly selected = signal<number[]>([]);
+  // The chapters of this subject and grade
+  protected readonly chapters = signal<Chapter[]>([]);
 
   protected readonly loading = signal(false);
   protected readonly progress = signal<number | null>(null);
   protected readonly error = signal<string | null>(null);
 
-  ngOnInit(): void {
-    this.videos.list().subscribe({
-      next: (videos) => this.existing.set(videos),
-      error: (err) => this.error.set(getErrorMessage(err)),
-    });
+  // Every subject except OTHER needs a chapter, and a chapter belongs to one specific grade
+  protected readonly needsChapter = computed(() => this.subject() !== 'OTHER');
+  protected readonly gradeOptions = computed<readonly Grade[]>(() =>
+    this.subject() === 'OTHER' ? GRADES : SPECIFIC_GRADES,
+  );
+
+  constructor() {
+    this.reloadChapters();
+  }
+
+  protected isAdmin(): boolean {
+    return this.auth.hasRole('ADMIN');
+  }
+
+  protected onSubjectChange(event: Event): void {
+    const subject = (event.target as HTMLSelectElement).value as Subject;
+    this.subject.set(subject);
+    if (subject !== 'OTHER' && this.grade() === 'ALL') {
+      this.grade.set('GRADE_7'); // ALL only exists for videos without a chapter
+    }
+    this.reloadChapters();
+  }
+
+  protected onGradeChange(event: Event): void {
+    this.grade.set((event.target as HTMLSelectElement).value as Grade);
+    this.reloadChapters();
+  }
+
+  protected onChapterChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.chapterId.set(value ? Number(value) : null);
+  }
+
+  // Subject or grade changed: the chapter chosen so far no longer applies
+  private reloadChapters(): void {
+    this.chapterId.set(null);
+    this.chapters.set([]);
+    if (this.subject() !== 'OTHER') {
+      this.chapterService.list({ subject: this.subject(), grade: this.grade() }).subscribe({
+        next: (chapters) => this.chapters.set(chapters),
+        error: (err) => this.error.set(getErrorMessage(err)),
+      });
+    }
   }
 
   protected onFileChange(event: Event): void {
@@ -65,14 +108,6 @@ export class VideoUploadComponent implements OnInit {
     this.file.set(chosen);
   }
 
-  protected isSelected(id: number): boolean {
-    return this.selected().includes(id);
-  }
-
-  protected togglePrerequisite(id: number, checked: boolean): void {
-    this.selected.update((ids) => (checked ? [...ids, id] : ids.filter((x) => x !== id)));
-  }
-
   protected onSubmit(event: Event): void {
     event.preventDefault();
     const title = this.title().trim();
@@ -80,6 +115,10 @@ export class VideoUploadComponent implements OnInit {
 
     if (!title) {
       this.error.set('Please enter a title.');
+      return;
+    }
+    if (this.needsChapter() && this.chapterId() === null) {
+      this.error.set('Please choose a chapter.');
       return;
     }
     if (!file) {
@@ -97,7 +136,7 @@ export class VideoUploadComponent implements OnInit {
           description: this.description().trim(),
           subject: this.subject(),
           grade: this.grade(),
-          prerequisiteIds: this.selected(),
+          chapterId: this.needsChapter() ? this.chapterId() : null,
         },
         file,
       )
@@ -106,7 +145,8 @@ export class VideoUploadComponent implements OnInit {
           if (event.type === HttpEventType.UploadProgress && event.total) {
             this.progress.set(Math.round((100 * event.loaded) / event.total));
           } else if (event.type === HttpEventType.Response) {
-            this.router.navigate(['/videos']);
+            this.library.refresh(); // the new video appears in the sidebar
+            this.router.navigate(event.body ? ['/videos', event.body.id] : ['/home']);
           }
         },
         error: (err) => {

@@ -1,3 +1,4 @@
+import { AccountStatus } from './account-status.model';
 import { Grade } from './grade.model';
 import { Role } from './role.model';
 import { Subject } from './subject.model';
@@ -9,6 +10,8 @@ export interface User {
   accountName: string;
   email: string | null; // admin-created accounts may have none
   phoneNumber: string | null; // optional
+  accountStatus: AccountStatus; // PENDING, ACTIVE or DISABLED (only students are not ACTIVE)
+  statusChangedAt: string | null; // for a pending student: when they signed up
   role: Role;
   grades: Grade[];
   subjects: Subject[];
@@ -48,6 +51,7 @@ export interface CompleteRegistrationRequest {
   accountName: string; // 3 to 30 characters
   password: string;
   phoneNumber?: string; // optional: digits, spaces, optional leading +
+  grade?: Grade; // required for students: GRADE_7, GRADE_8 or GRADE_9
 }
 
 export interface MessageResponse {

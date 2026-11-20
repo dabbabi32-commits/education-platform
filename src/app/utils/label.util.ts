@@ -1,4 +1,6 @@
+import { AccountStatus } from '../models/account-status.model';
 import { Grade } from '../models/grade.model';
+import { Role } from '../models/role.model';
 import { Subject } from '../models/subject.model';
 
 // Readable names for the backend enum values
@@ -18,4 +20,19 @@ export function formatSize(bytes: number): string {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+export function roleLabel(role: Role): string {
+  return role.toLowerCase().replace(/^./, (c) => c.toUpperCase());
+}
+
+export function accountStatusLabel(status: AccountStatus): string {
+  switch (status) {
+    case 'PENDING':
+      return 'Pending';
+    case 'ACTIVE':
+      return 'Active';
+    default:
+      return 'Deactivated';
+  }
 }

@@ -6,21 +6,23 @@ export interface VideoSummary {
   title: string;
 }
 
-// Backend: VideoResponse. watched / locked / missingPrerequisites are about the person asking
-// (only students are ever locked; teachers and admins can watch everything).
+// Backend: VideoResponse. watched / locked / blockedBy are about the person asking.
+// A student can only watch a video of a chapter after watching all the videos before it in that chapter:
+// blockedBy lists the ones not watched yet. Teachers and admins are never locked.
 export interface Video {
   id: number;
   title: string;
   description: string;
   subject: Subject;
   grade: Grade;
-  uploaderId: number;
-  uploaderName: string;
-  prerequisites: VideoSummary[];
+  chapterId: number | null; // null for videos of subject OTHER
+  chapterName: string | null;
+  uploaderId: number | null; // null for students: they do not get to see it
+  uploaderName: string | null; // null for students
   watched: boolean;
   locked: boolean;
-  missingPrerequisites: VideoSummary[];
-  sizeBytes: number;
+  blockedBy: VideoSummary[];
+  sizeBytes: number | null; // null for students
   createdAt: string;
 }
 
@@ -30,7 +32,7 @@ export interface CreateVideoRequest {
   description: string;
   subject: Subject;
   grade: Grade;
-  prerequisiteIds: number[];
+  chapterId: number | null; // required unless the subject is OTHER
 }
 
 // Backend: PlaybackResponse. The token goes in the video link.

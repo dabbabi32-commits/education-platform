@@ -1,8 +1,10 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Grade, SPECIFIC_GRADES } from '../../models/grade.model';
 import { RegistrationInfo } from '../../models/user.model';
 import { AuthService } from '../../services/auth.service';
 import { getErrorMessage } from '../../utils/error.util';
+import { gradeLabel } from '../../utils/label.util';
 import { PasswordFieldComponent } from '../password-field/password-field.component';
 
 @Component({
@@ -17,6 +19,9 @@ export class CompleteRegistrationComponent implements OnInit {
 
   private token = '';
 
+  protected readonly grades = SPECIFIC_GRADES;
+  protected readonly gradeLabel = gradeLabel;
+
   protected readonly checking = signal(true);
   protected readonly linkError = signal<string | null>(null);
   protected readonly info = signal<RegistrationInfo | null>(null);
@@ -25,6 +30,7 @@ export class CompleteRegistrationComponent implements OnInit {
   protected readonly password = signal('');
   protected readonly confirmPassword = signal('');
   protected readonly phone = signal('');
+  protected readonly grade = signal<Grade | ''>('');
 
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -50,6 +56,10 @@ export class CompleteRegistrationComponent implements OnInit {
     });
   }
 
+  protected isStudent(): boolean {
+    return this.info()?.role === 'STUDENT';
+  }
+
   protected onSubmit(event: Event): void {
     event.preventDefault();
     const accountName = this.accountName().trim();
@@ -67,6 +77,10 @@ export class CompleteRegistrationComponent implements OnInit {
       this.error.set('The two passwords do not match.');
       return;
     }
+    if (this.isStudent() && !this.grade()) {
+      this.error.set('Please choose your grade.');
+      return;
+    }
     if (phone && !/^\+?[0-9 ]{6,20}$/.test(phone)) {
       this.error.set('The phone number can only contain digits, spaces and an optional + at the start.');
       return;
@@ -80,6 +94,7 @@ export class CompleteRegistrationComponent implements OnInit {
         accountName,
         password: this.password(),
         phoneNumber: phone || undefined,
+        grade: this.isStudent() ? this.grade() || undefined : undefined,
       })
       .subscribe({
         next: () => this.router.navigate(['/login'], { queryParams: { registered: 'true' } }),

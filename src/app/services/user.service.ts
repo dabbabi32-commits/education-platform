@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../config/api.config';
+import { AccountStatus } from '../models/account-status.model';
 import { Grade } from '../models/grade.model';
 import { Role } from '../models/role.model';
 import { Subject } from '../models/subject.model';
@@ -39,9 +40,21 @@ export class UserService {
     return this.http.get<User>(`${this.baseUrl}/me`);
   }
 
-  // ADMIN
-  getAllUsers(): Observable<User[]> {
-    return this.http.get<User[]>(this.baseUrl);
+  // ADMIN. Both filters are optional, for example { role: 'STUDENT', status: 'PENDING' }.
+  getAllUsers(filters: { role?: Role; status?: AccountStatus } = {}): Observable<User[]> {
+    let params = new HttpParams();
+    if (filters.role) {
+      params = params.set('role', filters.role);
+    }
+    if (filters.status) {
+      params = params.set('status', filters.status);
+    }
+    return this.http.get<User[]>(this.baseUrl, { params });
+  }
+
+  // ADMIN: activate (ACTIVE) or deactivate (DISABLED) a student. A student who becomes ACTIVE gets an email.
+  changeStatus(id: number, status: AccountStatus): Observable<User> {
+    return this.http.put<User>(`${this.baseUrl}/${id}/status`, { status });
   }
 
   // ADMIN

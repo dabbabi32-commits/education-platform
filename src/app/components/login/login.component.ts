@@ -39,12 +39,18 @@ export class LoginComponent {
     this.loading.set(true);
     this.error.set(null);
     this.auth.login({ accountName, password: this.password() }).subscribe({
-      next: () => this.router.navigate(['/home']),
+      next: () => this.router.navigateByUrl(this.afterLoginUrl()),
       error: (err) => {
         this.loading.set(false);
         this.error.set(getErrorMessage(err));
       },
     });
+  }
+
+  // Where to go after the login: the page that asked for it (for example /pair?code=...), or the home page
+  private afterLoginUrl(): string {
+    const target = this.route.snapshot.queryParamMap.get('returnUrl');
+    return target && target.startsWith('/') && !target.startsWith('//') ? target : '/home';
   }
 
   private buildNotice(): Notice | null {

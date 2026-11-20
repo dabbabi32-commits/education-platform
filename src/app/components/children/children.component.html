@@ -1,0 +1,52 @@
+<section class="card wide">
+  <h1>My children</h1>
+  <p class="subtitle">How many videos each linked student has watched. You do not see which videos.</p>
+
+  @if (error()) {
+    <div class="alert error" role="alert">{{ error() }}</div>
+  }
+
+  @if (loading()) {
+    <p class="meta">Loading…</p>
+  } @else if (children().length === 0) {
+    <p class="meta">
+      No student is linked yet. Go to <a routerLink="/account">My account</a> to link one.
+    </p>
+  } @else {
+    @for (c of children(); track c.studentId) {
+      <article class="child-card">
+        <h2>{{ c.name }}</h2>
+        <p class="meta">
+          @if (c.grade) {
+            {{ gradeLabel(c.grade) }} ·
+          }
+          {{ accountStatusLabel(c.accountStatus) }}
+          @if (c.lastWatchedAt) {
+            · last video watched on {{ c.lastWatchedAt | date: 'mediumDate' }}
+          }
+        </p>
+
+        @if (c.accountStatus !== 'ACTIVE') {
+          <div class="alert info" role="status">
+            This account does not have access to the chapters yet, so there is no progress to show.
+          </div>
+        } @else {
+          <p>{{ c.watchedVideos }} of {{ c.totalVideos }} videos watched ({{ percent(c) }}%)</p>
+          <progress [value]="c.watchedVideos" [max]="c.totalVideos || 1"></progress>
+
+          @if (c.chapters.length > 0) {
+            <ul class="chapter-progress">
+              @for (ch of c.chapters; track ch.chapterId) {
+                <li>
+                  <span>{{ ch.name }} <span class="meta">({{ subjectLabel(ch.subject) }})</span></span>
+                  <progress [value]="ch.watchedVideos" [max]="ch.totalVideos || 1"></progress>
+                  <span class="meta">{{ ch.watchedVideos }}/{{ ch.totalVideos }}</span>
+                </li>
+              }
+            </ul>
+          }
+        }
+      </article>
+    }
+  }
+</section>

@@ -3,6 +3,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Video } from '../../models/video.model';
 import { AuthService } from '../../services/auth.service';
+import { LibraryService } from '../../services/library.service';
 import { VideoService } from '../../services/video.service';
 import { getErrorMessage } from '../../utils/error.util';
 import { formatSize, gradeLabel, subjectLabel } from '../../utils/label.util';
@@ -17,6 +18,7 @@ export class VideoWatchComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly videos = inject(VideoService);
+  private readonly library = inject(LibraryService);
   private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly subjectLabel = subjectLabel;
@@ -30,7 +32,17 @@ export class VideoWatchComponent implements OnInit {
   protected readonly justWatched = signal(false);
 
   ngOnInit(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
+    // Clicking another video in the sidebar only changes the address: the page is reused, so listen to it
+    this.route.paramMap.subscribe((params) => this.show(Number(params.get('id'))));
+  }
+
+  private show(id: number): void {
+    this.video.set(null);
+    this.playerUrl.set(null);
+    this.error.set(null);
+    this.justWatched.set(false);
+    this.loading.set(true);
+
     if (!Number.isInteger(id) || id <= 0) {
       this.error.set('This video address is not valid.');
       this.loading.set(false);
@@ -52,7 +64,7 @@ export class VideoWatchComponent implements OnInit {
     });
   }
 
-  // The player never gets a permanent address: the server checks the prerequisites and
+  // The player never gets a permanent address: the server checks grade and prerequisites and
   // hands out a link that stops working after a while.
   private startPlayback(id: number): void {
     this.videos.startPlayback(id).subscribe({
@@ -76,6 +88,7 @@ export class VideoWatchComponent implements OnInit {
       next: () => {
         this.video.set({ ...video, watched: true });
         this.justWatched.set(true);
+        this.library.refresh(); // the sidebar shows the tick and unlocks the next videos
       },
       error: (err) => this.error.set(getErrorMessage(err)),
     });
@@ -93,7 +106,10 @@ export class VideoWatchComponent implements OnInit {
       return;
     }
     this.videos.delete(video.id).subscribe({
-      next: () => this.router.navigate(['/videos']),
+      next: () => {
+        this.library.refresh();
+        this.router.navigate(['/home']);
+      },
       error: (err) => this.error.set(getErrorMessage(err)),
     });
   }

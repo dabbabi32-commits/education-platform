@@ -1,17 +1,24 @@
-<main class="page">
-  <section class="card">
-    @if (user(); as u) {
-      <h1>Welcome {{ u.accountName }} ({{ u.role | titlecase }})</h1>
-    }
-    @if (canWatch()) {
-      <p><a routerLink="/videos">Watch videos</a></p>
-    }
-    @if (canUpload()) {
-      <p><a routerLink="/videos/upload">Upload a video</a></p>
-    }
-    @if (isAdmin()) {
-      <p><a routerLink="/admin/invite">Invite a teacher or administrator</a></p>
-    }
-    <button type="button" class="link" (click)="logout()">Log out</button>
-  </section>
-</main>
+<section class="welcome">
+  @if (user(); as u) {
+    <h1>Welcome {{ u.accountName }} ({{ u.role | titlecase }})</h1>
+  }
+
+  @if (isStudent() && accountStatus() === 'PENDING') {
+    <div class="alert info" role="status">
+      Your account is waiting for activation. In the meantime you can watch the Other videos in the sidebar:
+      how to use the platform, payment methods and news.
+    </div>
+  } @else if (isStudent() && accountStatus() === 'DISABLED') {
+    <div class="alert info" role="status">
+      Your subscription has ended. The Other videos in the sidebar explain how to renew it.
+    </div>
+  } @else if (isParent()) {
+    <p class="subtitle">
+      Use My account (top right) to link a student, then My children in the sidebar to follow their progress.
+    </p>
+  } @else if (canWatch()) {
+    <p class="subtitle">Choose a chapter in the sidebar, then a video, to start.</p>
+  } @else {
+    <p class="subtitle">Videos are not available for this type of account yet.</p>
+  }
+</section>

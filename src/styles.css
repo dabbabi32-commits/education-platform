@@ -172,3 +172,205 @@ button.link {
 .progress-row progress { flex: 1; height: 0.9rem; }
 
 button.link.danger { color: var(--error); }
+
+/* ---- shell: top bar, sidebar, main area ---- */
+:root { --topbar-h: 3.6rem; }
+
+.shell { display: flex; flex-direction: column; min-height: 100vh; }
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--topbar-h);
+  padding: 0 1.25rem;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; color: var(--text); text-decoration: none; }
+
+.account { position: relative; }
+.account-button {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: #f3f4f6; /* blank icon for now */
+  cursor: pointer;
+}
+.account-button:hover, .account-button[aria-expanded='true'] { border-color: var(--primary); }
+.account-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 30;
+  min-width: 210px;
+  padding: 0.4rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.account-info { padding: 0.5rem 0.7rem; margin-bottom: 0.3rem; font-size: 0.85rem; color: var(--muted); border-bottom: 1px solid var(--border); }
+.account-menu button { display: block; width: 100%; padding: 0.5rem 0.7rem; text-align: left; background: none; border: 0; border-radius: 6px; font: inherit; cursor: pointer; }
+.account-menu button:hover { background: #f3f4f6; }
+
+.shell-body { display: flex; flex: 1; min-height: 0; }
+
+.sidebar {
+  position: sticky;
+  top: var(--topbar-h);
+  width: 320px;
+  flex-shrink: 0;
+  height: calc(100vh - var(--topbar-h));
+  padding: 1rem;
+  overflow-y: auto;
+  background: #fff;
+  border-right: 1px solid var(--border);
+}
+
+.shell-main { flex: 1; min-width: 0; padding: 1.25rem 1.5rem; }
+/* The existing pages (invite, upload...) were designed as full screens: let them sit in the main area */
+.shell-main .page { min-height: auto; padding: 0; align-items: flex-start; }
+
+.action-row { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.action-button {
+  flex: 1;
+  padding: 0.5rem 0.4rem;
+  text-align: center;
+  white-space: nowrap;
+  border-radius: 8px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.action-button:hover { background: var(--primary-dark); }
+
+.sidebar-filters .field { margin-bottom: 0.75rem; }
+
+.group-title { margin: 1.1rem 0 0.4rem; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.chapter-list, .video-links { list-style: none; margin: 0; padding: 0; }
+.chapter-title {
+  display: flex;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.5rem 0.4rem;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+.chapter-title:hover { background: #f3f4f6; }
+.caret { width: 1rem; color: var(--muted); }
+.video-links { margin: 0 0 0.4rem 1.4rem; }
+.video-links.standalone { margin-left: 0; }
+.video-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+.video-link:hover { background: #f3f4f6; }
+.video-link.active { background: #e0e7ff; color: #3730a3; font-weight: 600; }
+.mark { flex-shrink: 0; font-size: 0.85rem; }
+.mark.done { color: var(--success); font-weight: 700; }
+.empty-line { padding: 0.3rem 0.6rem; }
+
+.welcome h1 { margin: 0 0 0.5rem; font-size: 1.5rem; }
+
+.locked-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 260px;
+  margin: 1rem 0;
+  background: #111827;
+  color: #e5e7eb;
+  border-radius: 10px;
+}
+.locked-box p { margin: 0; }
+.lock-icon { font-size: 2.2rem; }
+
+.chapter-admin-list { list-style: none; margin: 0.5rem 0; padding: 0; }
+.chapter-admin-list li { display: flex; align-items: center; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px solid var(--border); }
+
+@media (max-width: 800px) {
+  .shell-body { flex-direction: column; }
+  .sidebar { position: static; width: auto; height: auto; max-height: 55vh; border-right: 0; border-bottom: 1px solid var(--border); }
+}
+
+/* ---- admin users page, status badges ---- */
+.action-row { flex-wrap: wrap; }
+.action-button { flex: 1 1 40%; }
+.count-badge {
+  margin-left: 0.35rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.card.xwide { max-width: 1150px; }
+.table-wrap { overflow-x: auto; margin-top: 1rem; }
+.users-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.users-table th, .users-table td { padding: 0.55rem 0.6rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border); }
+.users-table th { font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.row-actions { display: flex; gap: 0.9rem; }
+
+.status-badge { padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+.status-pending { background: #fef3c7; color: #92400e; }
+.status-active { background: var(--success-bg); color: var(--success); }
+.status-disabled { background: #e5e7eb; color: #374151; }
+
+/* ---- account page, linking, children ---- */
+.account-menu a { display: block; padding: 0.5rem 0.7rem; border-radius: 6px; color: var(--text); text-decoration: none; }
+.account-menu a:hover { background: #f3f4f6; }
+
+.profile { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.25rem; margin: 1rem 0; }
+.profile dt { color: var(--muted); font-size: 0.9rem; }
+.profile dd { margin: 0; }
+.section-title { margin: 1.5rem 0 0.4rem; font-size: 1.1rem; }
+
+.link-list { list-style: none; margin: 0.5rem 0; padding: 0; }
+.link-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
+
+.pair-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+.pair-box { padding: 1rem; border: 1px solid var(--border); border-radius: 10px; }
+.pair-box h3 { margin: 0 0 0.6rem; font-size: 1rem; }
+.code-box {
+  padding: 0.75rem;
+  margin-bottom: 0.4rem;
+  text-align: center;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  background: #f3f4f6;
+  border-radius: 8px;
+  user-select: all;
+}
+.qr-img { display: block; width: 220px; height: 220px; margin: 0.75rem auto; }
+
+.child-card { padding: 1rem; margin-top: 1rem; border: 1px solid var(--border); border-radius: 10px; }
+.child-card h2 { margin: 0 0 0.25rem; font-size: 1.15rem; }
+.child-card progress { width: 100%; height: 0.8rem; }
+.chapter-progress { list-style: none; margin: 0.75rem 0 0; padding: 0; }
+.chapter-progress li { display: grid; grid-template-columns: 1fr 140px auto; align-items: center; gap: 0.75rem; padding: 0.3rem 0; font-size: 0.9rem; }

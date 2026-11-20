@@ -97,6 +97,22 @@ export class AuthService {
     return !!this.token && this.isExpired(this.token);
   }
 
+  // Reloads the current person from the server: the activation status may have changed since the login
+  refreshCurrentUser(): void {
+    if (!this.token) {
+      return;
+    }
+    this.http.get<User>(`${API_URL}/users/me`).subscribe({
+      next: (user) => {
+        this.user.set(user);
+        this.writeStorage(USER_KEY, JSON.stringify(user));
+      },
+      error: () => {
+        // A 401 is handled by the interceptor. Any other problem: keep what we have.
+      },
+    });
+  }
+
   hasRole(role: Role): boolean {
     return this.user()?.role === role;
   }

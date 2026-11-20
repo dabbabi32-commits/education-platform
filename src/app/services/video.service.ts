@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { API_URL } from '../config/api.config';
 import { Grade } from '../models/grade.model';
 import { Subject } from '../models/subject.model';
+import { Library } from '../models/chapter.model';
 import { CreateVideoRequest, PlaybackResponse, Video } from '../models/video.model';
 
 // One method per endpoint of the backend VideoController
@@ -30,6 +31,19 @@ export class VideoService {
       params = params.set('grade', filters.grade);
     }
     return this.http.get<Video[]>(this.baseUrl, { params });
+  }
+
+  // STUDENT, TEACHER, ADMIN: the whole sidebar (chapters with their videos). A student always gets their own
+  // grade whatever is asked; teachers and admins can filter by grade and subject.
+  getLibrary(filters: { subject?: Subject; grade?: Grade } = {}): Observable<Library> {
+    let params = new HttpParams();
+    if (filters.subject) {
+      params = params.set('subject', filters.subject);
+    }
+    if (filters.grade) {
+      params = params.set('grade', filters.grade);
+    }
+    return this.http.get<Library>(`${this.baseUrl}/library`, { params });
   }
 
   // STUDENT: the videos already watched
