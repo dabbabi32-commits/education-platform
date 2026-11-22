@@ -4,6 +4,7 @@ import com.example.education_platform.DTO.Dtos.ChapterWithVideos;
 import com.example.education_platform.DTO.Dtos.CreateVideoRequest;
 import com.example.education_platform.DTO.Dtos.LibraryResponse;
 import com.example.education_platform.DTO.Dtos.PlaybackResponse;
+import com.example.education_platform.DTO.Dtos.UpdateVideoRequest;
 import com.example.education_platform.DTO.Dtos.VideoResponse;
 import com.example.education_platform.DTO.Dtos.VideoSummary;
 import com.example.education_platform.Model.Grade;
@@ -55,6 +56,15 @@ public class VideoController {
         return ResponseEntity.noContent().build();
     }
 
+    // Admin: rename a video or change its description
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public VideoResponse update(@PathVariable Long id,
+                                @Valid @RequestBody UpdateVideoRequest req,
+                                @AuthenticationPrincipal User admin) {
+        return toResponse(videoImpl.updateVideo(admin, id, req.title(), req.description()), admin);
+    }
+
     // A flat list for teachers and admins. Students use /library, which only returns their grade.
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
@@ -96,6 +106,7 @@ public class VideoController {
                     group.chapter().getSubject(),
                     group.chapter().getGrade(),
                     group.chapter().getPosition(),
+                    group.chapter().isUnspecified(),
                     videos));
         }
 

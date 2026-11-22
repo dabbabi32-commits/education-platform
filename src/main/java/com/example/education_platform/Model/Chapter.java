@@ -11,6 +11,10 @@ import java.time.Instant;
 
 // A chapter belongs to ONE subject (never OTHER) and ONE grade (never ALL), for example
 // "Algebra basics" in Math for Grade 7. Position is its place in the list of that subject and grade.
+//
+// Every subject and grade also has one "Unspecified" chapter (unspecified = true): a parking place for videos
+// that are outdated or not placed in a chapter yet. It is always last, cannot be renamed, deleted or moved,
+// and students do not see it.
 @Entity
 @Table(name = "chapters",
         uniqueConstraints = @UniqueConstraint(columnNames = {"subject", "grade", "name"}))
@@ -37,6 +41,10 @@ public class Chapter {
 
     @Column(nullable = false)
     int position;
+
+    // The column has its own default so the chapters that already exist stay normal chapters
+    @Column(nullable = false, columnDefinition = "bit(1) not null default 0")
+    boolean unspecified;
 
     @Column(nullable = false)
     Instant createdAt;

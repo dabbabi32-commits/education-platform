@@ -36,10 +36,14 @@ public class Video {
     Grade grade;
 
     // Required for every subject except OTHER. Then subject and grade are the chapter's.
-    // Inside a chapter, the videos are watched in the order they were uploaded.
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "chapter_id")
     Chapter chapter;
+
+    // Place of the video inside its chapter (1, 2, 3...). Students have to watch them in this order.
+    // Set by the admin when organizing the courses. Videos without a chapter do not use it.
+    @Column(nullable = false, columnDefinition = "int not null default 0")
+    int position;
 
     // The teacher or admin who uploaded it
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

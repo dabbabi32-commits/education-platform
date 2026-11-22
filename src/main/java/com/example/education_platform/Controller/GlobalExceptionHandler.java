@@ -1,5 +1,6 @@
 package com.example.education_platform.Controller;
 
+import com.example.education_platform.Service.ConflictException;
 import com.example.education_platform.Service.DuplicateAccountException;
 import com.example.education_platform.Service.InvalidRegistrationTokenException;
 import com.example.education_platform.Service.InvalidPairingCodeException;
@@ -55,6 +56,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, Object>> tooLarge(MaxUploadSizeExceededException e) {
         return body(HttpStatus.valueOf(413), "The file is too large. Check the upload limit.", "FILE_TOO_LARGE");
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, Object>> stale(ConflictException e) {
+        return body(HttpStatus.CONFLICT, e.getMessage(), "STALE_DATA");
     }
 
     @ExceptionHandler(InvalidPairingCodeException.class)

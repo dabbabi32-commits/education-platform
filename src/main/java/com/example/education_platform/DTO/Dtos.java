@@ -7,8 +7,10 @@ import com.example.education_platform.Model.Role;
 import com.example.education_platform.Model.Subject;
 import com.example.education_platform.Model.User;
 import com.example.education_platform.Model.Video;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -129,9 +131,11 @@ public final class Dtos {
             @NotNull Subject subject,
             @NotNull Grade grade) {}
 
-    public record ChapterResponse(Long id, String name, Subject subject, Grade grade, int position) {
+    // unspecified = the chapter where videos wait that are not in a chapter yet (or are outdated)
+    public record ChapterResponse(Long id, String name, Subject subject, Grade grade, int position, boolean unspecified) {
         public static ChapterResponse from(Chapter c) {
-            return new ChapterResponse(c.getId(), c.getName(), c.getSubject(), c.getGrade(), c.getPosition());
+            return new ChapterResponse(c.getId(), c.getName(), c.getSubject(), c.getGrade(), c.getPosition(),
+                    c.isUnspecified());
         }
     }
 
@@ -142,6 +146,7 @@ public final class Dtos {
             Subject subject,
             Grade grade,
             int position,
+            boolean unspecified,
             List<VideoResponse> videos) {}
 
     // The whole sidebar in one answer. otherVideos = videos without a chapter (subject OTHER).
@@ -171,6 +176,28 @@ public final class Dtos {
             int watchedVideos,
             Instant lastWatchedAt,
             List<ChapterProgress> chapters) {}
+
+    // ---- organizing the courses (admin) ----
+
+    public record RenameChapterRequest(@NotBlank @Size(max = 150) String name) {}
+
+    public record UpdateVideoRequest(
+            @NotBlank @Size(max = 200) String title,
+            @Size(max = 2000) String description) {}
+
+    // One chapter and the videos in it, in order
+    public record ChapterArrangement(@NotNull Long chapterId, @NotNull List<Long> videoIds) {}
+
+    // Everything the page shows for ONE subject and grade: the chapters in order (the Unspecified one included),
+    // each with its videos in order
+    public record ArrangementRequest(
+            @NotNull Subject subject,
+            @NotNull Grade grade,
+            @NotEmpty List<@Valid ChapterArrangement> chapters) {}
+
+    public record ArrangementResult(boolean changed, String summary) {}
+
+    public record ChangeLogEntry(Long id, Instant createdAt, String actorName, String description) {}
 
     // ---- admin: create a user directly (POST /api/users) ----
 

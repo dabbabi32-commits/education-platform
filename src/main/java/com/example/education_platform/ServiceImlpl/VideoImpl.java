@@ -44,6 +44,7 @@ public class VideoImpl {
     private final VideoWatchRepo watchRepo;
     private final VideoStorageImpl storage;
     private final PlaybackTokenImpl playbackTokens;
+    private final ChangeLogImpl changeLog;
 
     @Transactional
     public Video upload(User uploader, CreateVideoRequest meta, MultipartFile file) {
@@ -77,6 +78,8 @@ public class VideoImpl {
             video.setContentType(stored.contentType());
             video.setSizeBytes(stored.size());
             video.setCreatedAt(Instant.now());
+            // A new video goes last in its chapter (the admin can move it later)
+            video.setPosition(chapter == null ? 0 : videoRepo.maxPosition(chapter.getId()) + 1);
             return videoRepo.save(video);
         } catch (RuntimeException e) {
             storage.delete(stored.fileName()); // do not leave an orphan file if the database refused it
@@ -102,7 +105,10 @@ public class VideoImpl {
 
         List<Chapter> chapters = (subject == Subject.OTHER || restricted)
                 ? List.of()
-                : chapterRepo.search(subject, gradeFilter);
+                : chapterRepo.search(subject, gradeFilter).stream()
+                        // Students do not see the "Unspecified" chapters (videos not sorted yet, or outdated)
+                        .filter(c -> !(viewer.getRole() == Role.STUDENT && c.isUnspecified()))
+                        .toList();
 
         Map<Long, List<Video>> byChapter = new HashMap<>();
         List<Video> other = new ArrayList<>();
@@ -201,14 +207,38 @@ public class VideoImpl {
         storage.delete(video.getStoredFileName());
     }
 
+    // Admin: rename a video or change its description. The file and the chapter are not touched.
+    @Transactional
+    public Video updateVideo(User admin, Long id, String title, String description) {
+        Video video = get(id);
+        String newTitle = title.trim();
+        String newDescription = description == null ? "" : description.trim();
+        String oldTitle = video.getTitle();
+        boolean titleChanged = !newTitle.equals(oldTitle);
+        boolean descriptionChanged = !newDescription.equals(video.getDescription());
+
+        video.setTitle(newTitle);
+        video.setDescription(newDescription);
+        if (titleChanged) {
+            changeLog.record(admin, video.getSubject(), video.getGrade(),
+                    "Renamed the video \"" + oldTitle + "\" to \"" + newTitle + "\"");
+        }
+        if (descriptionChanged) {
+            changeLog.record(admin, video.getSubject(), video.getGrade(),
+                    "Changed the description of the video \"" + newTitle + "\"");
+        }
+        return video;
+    }
+
     // The videos that come before this one in its chapter. Videos without a chapter have none.
     @Transactional(readOnly = true)
     public List<Video> previousVideos(Video video) {
-        if (video.getChapter() == null) {
+        // Videos in no chapter, or in an Unspecified chapter, are never locked
+        if (video.getChapter() == null || video.getChapter().isUnspecified()) {
             return List.of();
         }
         List<Video> previous = new ArrayList<>();
-        for (Video v : videoRepo.findAllByChapterIdOrderByCreatedAtAscIdAsc(video.getChapter().getId())) {
+        for (Video v : videoRepo.findAllByChapterIdOrderByPositionAscIdAsc(video.getChapter().getId())) {
             if (v.getId().equals(video.getId())) {
                 break;
             }
@@ -239,6 +269,10 @@ public class VideoImpl {
         boolean allowed = grade != null && (video.getGrade() == grade || video.getGrade() == Grade.ALL);
         if (!allowed) {
             throw new VideoAccessException("NOT_YOUR_GRADE", "This video is not part of your grade");
+        }
+        // Videos waiting in an Unspecified chapter are not for students
+        if (video.getChapter() != null && video.getChapter().isUnspecified()) {
+            throw new VideoAccessException("NOT_AVAILABLE", "This video is not available yet");
         }
         // Pending or deactivated students may only watch the OTHER videos (how to use the platform, payment...)
         if (viewer.getAccountStatus() != AccountStatus.ACTIVE && video.getSubject() != Subject.OTHER) {
