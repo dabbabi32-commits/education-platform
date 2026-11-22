@@ -47,8 +47,10 @@
     <ul class="chapter-admin-list">
       @for (c of existing(); track c.id; let i = $index) {
         <li>
-          <span>{{ i + 1 }}. {{ c.name }}</span>
-          <button type="button" class="link danger" (click)="onDelete(c)">Delete</button>
+          <span>{{ c.unspecified ? c.name : (i + 1) + '. ' + c.name }}</span>
+          @if (!c.unspecified) {
+            <button type="button" class="link danger" (click)="onDelete(c)">Delete</button>
+          }
         </li>
       }
     </ul>

@@ -5,7 +5,7 @@ import { API_URL } from '../config/api.config';
 import { Grade } from '../models/grade.model';
 import { Subject } from '../models/subject.model';
 import { Library } from '../models/chapter.model';
-import { CreateVideoRequest, PlaybackResponse, Video } from '../models/video.model';
+import { CreateVideoRequest, PlaybackResponse, UpdateVideoRequest, Video } from '../models/video.model';
 
 // One method per endpoint of the backend VideoController
 @Injectable({ providedIn: 'root' })
@@ -68,6 +68,11 @@ export class VideoService {
   // STUDENT: called at the end of a video, it unlocks the videos that need this one
   markWatched(id: number): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/${id}/watched`, null);
+  }
+
+  // ADMIN: rename a video or change its description
+  update(id: number, request: UpdateVideoRequest): Observable<Video> {
+    return this.http.put<Video>(`${this.baseUrl}/${id}`, request);
   }
 
   // ADMIN, or the TEACHER who uploaded it

@@ -7,6 +7,7 @@ import { ForgotPasswordComponent } from './components/forgot-password/forgot-pas
 import { HomeComponent } from './components/home/home.component';
 import { InviteUserComponent } from './components/invite-user/invite-user.component';
 import { LoginComponent } from './components/login/login.component';
+import { OrganizeComponent } from './components/organize/organize.component';
 import { RegisterRequestComponent } from './components/register-request/register-request.component';
 import { ResetPasswordComponent } from './components/reset-password/reset-password.component';
 import { ShellComponent } from './components/shell/shell.component';
@@ -14,6 +15,7 @@ import { UsersAdminComponent } from './components/users-admin/users-admin.compon
 import { VideoUploadComponent } from './components/video-upload/video-upload.component';
 import { VideoWatchComponent } from './components/video-watch/video-watch.component';
 import { authGuard, roleGuard } from './guards/auth.guard';
+import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
 
 export const routes: Routes = [
   // Pages for people who are not logged in
@@ -39,6 +41,13 @@ export const routes: Routes = [
       { path: 'chapters/new', component: ChapterFormComponent, canActivate: [roleGuard('ADMIN')] },
       { path: 'admin/invite', component: InviteUserComponent, canActivate: [roleGuard('ADMIN')] },
       { path: 'admin/users', component: UsersAdminComponent, canActivate: [roleGuard('ADMIN')] },
+      // The page asks before leaving when there are changes that are not saved yet
+      {
+        path: 'admin/organize',
+        component: OrganizeComponent,
+        canActivate: [roleGuard('ADMIN')],
+        canDeactivate: [unsavedChangesGuard],
+      },
       // My account. 'pair' is the page the QR code opens: the same page, with the code filled in.
       { path: 'account', component: AccountComponent },
       { path: 'pair', component: AccountComponent, canActivate: [roleGuard('STUDENT', 'PARENT')] },

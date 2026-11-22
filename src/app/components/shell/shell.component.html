@@ -27,6 +27,7 @@
           }
           <a class="action-button" routerLink="/videos/upload">Upload video</a>
           @if (isAdmin()) {
+            <a class="action-button" routerLink="/admin/organize">Organize</a>
             <a class="action-button" routerLink="/admin/invite">Invite</a>
             <a class="action-button" routerLink="/admin/users">
               Users
@@ -99,10 +100,10 @@
           <ul class="chapter-list">
             @for (c of group.chapters; track c.id; let i = $index) {
               <li>
-                <button type="button" class="chapter-title" [attr.aria-expanded]="isOpen(c.id)"
+                <button type="button" class="chapter-title" [class.unspecified]="c.unspecified" [attr.aria-expanded]="isOpen(c.id)"
                         (click)="toggleChapter(c.id)">
                   <span class="caret">{{ isOpen(c.id) ? '▾' : '▸' }}</span>
-                  <span>{{ i + 1 }}. {{ c.name }}</span>
+                  <span>{{ c.unspecified ? c.name : (i + 1) + '. ' + c.name }}</span>
                 </button>
                 @if (isOpen(c.id)) {
                   <ul class="video-links">

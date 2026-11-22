@@ -40,3 +40,9 @@ export interface PlaybackResponse {
   token: string;
   expiresAt: string;
 }
+
+// Admin: rename a video or change its description
+export interface UpdateVideoRequest {
+  title: string;
+  description: string;
+}

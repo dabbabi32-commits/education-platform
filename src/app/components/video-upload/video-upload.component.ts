@@ -47,6 +47,10 @@ export class VideoUploadComponent {
 
   // Every subject except OTHER needs a chapter, and a chapter belongs to one specific grade
   protected readonly needsChapter = computed(() => this.subject() !== 'OTHER');
+  // The Unspecified chapter keeps a video away from students until an admin moves it into a chapter
+  protected readonly chapterIsUnspecified = computed(
+    () => this.chapters().find((c) => c.id === this.chapterId())?.unspecified ?? false,
+  );
   protected readonly gradeOptions = computed<readonly Grade[]>(() =>
     this.subject() === 'OTHER' ? GRADES : SPECIFIC_GRADES,
   );

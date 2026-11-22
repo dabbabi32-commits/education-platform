@@ -44,7 +44,7 @@
         <select id="chapter" (change)="onChapterChange($event)">
           <option value="" [selected]="chapterId() === null">Choose a chapter…</option>
           @for (c of chapters(); track c.id; let i = $index) {
-            <option [value]="c.id" [selected]="chapterId() === c.id">{{ i + 1 }}. {{ c.name }}</option>
+            <option [value]="c.id" [selected]="chapterId() === c.id">{{ c.unspecified ? c.name : (i + 1) + '. ' + c.name }}</option>
           }
         </select>
         @if (chapters().length === 0) {
@@ -55,6 +55,10 @@
             } @else {
               Ask an administrator to create one.
             }
+          </span>
+        } @else if (chapterIsUnspecified()) {
+          <span class="meta">
+            Students do not see the videos of Unspecified. An admin can move this one into a chapter later.
           </span>
         } @else {
           <span class="meta">
