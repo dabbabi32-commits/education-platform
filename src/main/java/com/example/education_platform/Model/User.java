@@ -68,6 +68,11 @@ public class User implements UserDetails {
     int pairingFailedAttempts;
     Instant pairingLockedUntil;
 
+    // The student can turn off the emails about their subscriptions (Settings page). Important emails
+    // (registration, password reset, linking, warnings before an account is deleted) are always sent.
+    @Column(nullable = false, columnDefinition = "bit(1) not null default 1")
+    boolean emailNotifications = true;
+
     // BCrypt hash, never the raw password
     @Column(nullable = false)
     String password;

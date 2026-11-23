@@ -7,27 +7,26 @@ import com.example.education_platform.Model.Subject;
 import com.example.education_platform.Model.User;
 import com.example.education_platform.Repo.PairingCodeRepo;
 import com.example.education_platform.Repo.ParentLinkRepo;
+import com.example.education_platform.Repo.SubscriptionRepo;
 import com.example.education_platform.Repo.UserRepo;
 import com.example.education_platform.Repo.VideoRepo;
 import com.example.education_platform.Repo.VideoWatchRepo;
 import com.example.education_platform.Service.DuplicateAccountException;
-import com.example.education_platform.Service.EmailService;
 import com.example.education_platform.Service.UserService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.MailException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserImpl implements UserService {
@@ -36,9 +35,10 @@ public class UserImpl implements UserService {
     private final PasswordEncoder passwordEncoder;
     private final VideoRepo videoRepo;
     private final VideoWatchRepo videoWatchRepo;
-    private final EmailService emailService;
     private final ParentLinkRepo parentLinkRepo;
     private final PairingCodeRepo pairingCodeRepo;
+    private final SubscriptionRepo subscriptionRepo;
+    private final ChangeLogImpl changeLog;
 
     // How long a replaced password still triggers the "changed recently" message at login
     @Value("${app.password.recent-days:7}")
@@ -64,27 +64,77 @@ public class UserImpl implements UserService {
         return userRepo.save(user);
     }
 
+    // The admin fixes what a person got wrong while signing up. Changing the account name signs the person out
+    // (their login token names the old one).
     @Override
     @Transactional
-    public User updateUser(Long id, User changes) {
-        User existing = userRepo.findById(id)
+    public User updateProfile(User admin, Long id, String name, String accountName, String email,
+                              String phoneNumber, Grade grade) {
+        User user = userRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("User " + id + " not found"));
+        List<String> changed = new ArrayList<>();
 
-        // accountName is the login identifier and is intentionally not updatable
-        if (changes.getName() != null) existing.setName(changes.getName());
-        if (changes.getRole() != null) existing.setRole(changes.getRole());
-        if (changes.getGrades() != null) {
-            existing.getGrades().clear();
-            existing.getGrades().addAll(changes.getGrades());
+        String newName = name.trim();
+        if (!newName.equals(user.getName())) {
+            user.setName(newName);
+            changed.add("name");
         }
-        if (changes.getSubjects() != null) {
-            existing.getSubjects().clear();
-            existing.getSubjects().addAll(changes.getSubjects());
+
+        String newAccountName = accountName.trim();
+        if (!newAccountName.equals(user.getAccountName())) {
+            if (userRepo.existsByAccountName(newAccountName)) {
+                throw new DuplicateAccountException("An account named '" + newAccountName + "' already exists");
+            }
+            user.setAccountName(newAccountName);
+            changed.add("account name");
         }
-        if (changes.getPassword() != null && !changes.getPassword().isBlank()) {
-            applyNewPassword(existing, changes.getPassword());
+
+        String newEmail = (email == null || email.isBlank()) ? null : email.trim().toLowerCase();
+        if (!Objects.equals(newEmail, user.getEmail())) {
+            if (newEmail != null && userRepo.existsByEmail(newEmail)) {
+                throw new DuplicateAccountException("An account with this email already exists");
+            }
+            user.setEmail(newEmail);
+            changed.add("email");
         }
-        return userRepo.save(existing);
+
+        String newPhone = phoneNumber == null ? null : phoneNumber.replace(" ", "");
+        if (newPhone != null && newPhone.isEmpty()) {
+            newPhone = null;
+        }
+        if (!Objects.equals(newPhone, user.getPhoneNumber())) {
+            user.setPhoneNumber(newPhone);
+            changed.add("phone number");
+        }
+
+        if (user.getRole() == Role.STUDENT) {
+            if (grade == null || grade == Grade.ALL) {
+                throw new IllegalArgumentException("A student needs a grade: 7th, 8th or 9th");
+            }
+            Grade current = user.getGrades().stream().filter(g -> g != Grade.ALL).findFirst().orElse(null);
+            if (current != grade) {
+                user.getGrades().clear();
+                user.getGrades().add(grade);
+                changed.add("grade");
+            }
+        }
+
+        if (!changed.isEmpty()) {
+            userRepo.save(user);
+            // The log says WHAT was edited, not the new values (they are personal data)
+            changeLog.record(admin, null, null,
+                    "Edited the account of " + newName + " (" + String.join(", ", changed) + ")");
+        }
+        return user;
+    }
+
+    @Override
+    @Transactional
+    public User updateSettings(Long userId, boolean emailNotifications) {
+        User user = userRepo.findById(userId)
+                .orElseThrow(() -> new NoSuchElementException("User " + userId + " not found"));
+        user.setEmailNotifications(emailNotifications);
+        return userRepo.save(user);
     }
 
     @Override
@@ -118,38 +168,6 @@ public class UserImpl implements UserService {
     }
 
     @Override
-    @Transactional
-    public User changeAccountStatus(Long id, AccountStatus status) {
-        User user = userRepo.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("User " + id + " not found"));
-        if (user.getRole() != Role.STUDENT) {
-            throw new IllegalArgumentException("Only student accounts have an activation status");
-        }
-        if (status == AccountStatus.PENDING) {
-            throw new IllegalArgumentException("An account cannot be put back in the pending state");
-        }
-        if (user.getAccountStatus() == status) {
-            return user;
-        }
-
-        user.setAccountStatus(status);
-        user.setStatusChangedAt(Instant.now());
-        user.setFirstWarningSentAt(null);
-        user.setFinalWarningSentAt(null);
-        User saved = userRepo.save(user);
-
-        if (status == AccountStatus.ACTIVE && saved.getEmail() != null) {
-            try {
-                emailService.sendAccountActivatedEmail(saved.getEmail(), saved.getName());
-            } catch (MailException e) {
-                // The account is active either way: a failed email must not undo the activation
-                log.error("Could not send the activation email", e);
-            }
-        }
-        return saved;
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public List<User> search(Role role, AccountStatus status) {
         return userRepo.search(role, status);
@@ -175,6 +193,7 @@ public class UserImpl implements UserService {
             throw new IllegalArgumentException("This user has uploaded videos. Delete those videos first.");
         }
         videoWatchRepo.deleteByUserId(id); // the student's watch history goes with the account
+        subscriptionRepo.deleteByStudentId(id);
         parentLinkRepo.deleteByParentIdOrStudentId(id, id); // links with parents or children
         pairingCodeRepo.deleteByOwnerId(id);
         userRepo.deleteById(id);

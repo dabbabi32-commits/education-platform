@@ -8,14 +8,20 @@ import com.example.education_platform.Model.Subject;
 import com.example.education_platform.Model.User;
 import com.example.education_platform.Model.Video;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -199,6 +205,56 @@ public final class Dtos {
 
     public record ChangeLogEntry(Long id, Instant createdAt, String actorName, String description) {}
 
+    // ---- subscriptions (one per student and subject) ----
+
+    // state: ACTIVE, EXPIRING_SOON (4 days or fewer left), EXPIRED or NONE (never subscribed).
+    // lastDay = last day with access. daysLeft counts today. daysSinceEnd is only set when EXPIRED.
+    public record SubscriptionInfoResponse(
+            Long id,
+            Subject subject,
+            String state,
+            LocalDate lastDay,
+            Integer daysLeft,
+            Integer daysSinceEnd) {}
+
+    public record GrantSubscriptionRequest(
+            @NotNull Long studentId,
+            @NotNull Subject subject,
+            @Min(1) @Max(12) int months) {}
+
+    // ---- prices and offers ----
+
+    // amount is the price of one month. null = not set yet.
+    public record PriceInfo(Subject subject, BigDecimal amount) {}
+
+    public record UpdatePriceRequest(
+            @NotNull @DecimalMin("0.00") @Digits(integer = 7, fraction = 2) BigDecimal amount) {}
+
+    public record OfferRequest(
+            @NotBlank @Size(max = 100) String title,
+            @Size(max = 500) String description,
+            boolean active) {}
+
+    public record OfferResponse(Long id, String title, String description, boolean active) {}
+
+    public record PricesResponse(String currency, List<PriceInfo> prices, List<OfferResponse> offers) {}
+
+    // ---- the admin fixes an account (never the password, never the role) ----
+
+    public record AdminEditUserRequest(
+            @NotBlank @Size(max = 100) String name,
+            @NotBlank @Size(min = 3, max = 30) String accountName,
+            @Email @Size(max = 254) String email,
+            @Pattern(regexp = "^$|^\\+?[0-9 ]{6,20}$",
+                    message = "phone number can only contain digits, spaces and an optional leading +")
+            String phoneNumber,
+            // Required for a student (GRADE_7, GRADE_8 or GRADE_9). Ignored for the other roles.
+            Grade grade) {}
+
+    // ---- settings of the person who is logged in ----
+
+    public record SettingsRequest(@NotNull Boolean emailNotifications) {}
+
     // ---- admin: create a user directly (POST /api/users) ----
 
     public record RegisterRequest(
@@ -227,25 +283,6 @@ public final class Dtos {
             @NotBlank String accountName,
             @NotBlank String password) {}
 
-    // Every field is optional: only the ones that are sent get changed
-    public record UpdateUserRequest(
-            String name,
-            String password,
-            Role role,
-            Set<Grade> grades,
-            Set<Subject> subjects) {
-
-        public User toUser() {
-            User u = new User();
-            u.setName(name);
-            u.setPassword(password);
-            u.setRole(role);
-            u.setGrades(grades);
-            u.setSubjects(subjects);
-            return u;
-        }
-    }
-
     public record UserResponse(
             Long id,
             String name,
@@ -256,17 +293,15 @@ public final class Dtos {
             Set<Grade> grades,
             Set<Subject> subjects,
             AccountStatus accountStatus,
-            Instant statusChangedAt) {
+            Instant statusChangedAt,
+            boolean emailNotifications) {
 
         public static UserResponse from(User u) {
             return new UserResponse(u.getId(), u.getName(), u.getAccountName(), u.getEmail(), u.getPhoneNumber(),
                     u.getRole(), new HashSet<>(u.getGrades()), new HashSet<>(u.getSubjects()),
-                    u.getAccountStatus(), u.getStatusChangedAt());
+                    u.getAccountStatus(), u.getStatusChangedAt(), u.isEmailNotifications());
         }
     }
-
-    // Admin: activate or deactivate a student (PENDING cannot be chosen)
-    public record UpdateStatusRequest(@NotNull AccountStatus status) {}
 
     public record AuthResponse(String token, UserResponse user) {}
 }

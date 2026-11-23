@@ -113,6 +113,51 @@ public class EmailImpl implements EmailService {
                 + "Log in here: " + frontendUrl + "/login\n");
     }
 
+    @Override
+    public void sendSubscriptionStartedEmail(String to, String name, String subjectName, LocalDate lastDay) {
+        send(to, "Your " + subjectName + " subscription has started",
+                "Hello " + name + ",\n\n"
+                + "Your " + subjectName + " subscription is active. You can watch all the " + subjectName
+                + " chapters until " + lastDay + " (included).\n\n"
+                + "Log in here: " + frontendUrl + "/login\n"
+                + subscriptionFooter());
+    }
+
+    @Override
+    public void sendSubscriptionRenewedEmail(String to, String name, String subjectName, LocalDate lastDay) {
+        send(to, "Your " + subjectName + " subscription was renewed",
+                "Hello " + name + ",\n\n"
+                + "Your " + subjectName + " subscription was renewed. You can watch all the " + subjectName
+                + " chapters until " + lastDay + " (included).\n\n"
+                + "Log in here: " + frontendUrl + "/login\n"
+                + subscriptionFooter());
+    }
+
+    @Override
+    public void sendSubscriptionExpiringEmail(String to, String name, String subjectName, LocalDate lastDay, int daysLeft) {
+        send(to, "Your " + subjectName + " subscription ends in " + daysLeft + " day(s)",
+                "Hello " + name + ",\n\n"
+                + "Your " + subjectName + " subscription ends in " + daysLeft + " day(s): the last day is " + lastDay + ".\n"
+                + "You can renew it before it is over: after you pay, an administrator unlocks the next month "
+                + "in advance, and you lose nothing.\n\n"
+                + "Prices and offers: " + frontendUrl + "/prices\n"
+                + subscriptionFooter());
+    }
+
+    @Override
+    public void sendSubscriptionExpiredEmail(String to, String name, String subjectName, LocalDate lastDay) {
+        send(to, "Your " + subjectName + " subscription has ended",
+                "Hello " + name + ",\n\n"
+                + "Your " + subjectName + " subscription ended on " + lastDay + ". "
+                + "To watch the " + subjectName + " chapters again, pay and ask an administrator to renew it.\n\n"
+                + "Prices and offers: " + frontendUrl + "/prices\n"
+                + subscriptionFooter());
+    }
+
+    private String subscriptionFooter() {
+        return "\nYou can turn these emails off in Settings: " + frontendUrl + "/settings\n";
+    }
+
     private void send(String to, String subject, String text) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);

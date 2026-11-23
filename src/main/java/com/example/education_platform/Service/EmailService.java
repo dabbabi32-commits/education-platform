@@ -17,4 +17,10 @@ public interface EmailService {
 
     // Sent to both accounts when a parent and a student get linked
     void sendPairingNotificationEmail(String to, String name, String otherName, String otherRole);
+
+    // Subscriptions (only sent if the student kept the emails on in Settings). lastDay = last day with access.
+    void sendSubscriptionStartedEmail(String to, String name, String subjectName, LocalDate lastDay);
+    void sendSubscriptionRenewedEmail(String to, String name, String subjectName, LocalDate lastDay);
+    void sendSubscriptionExpiringEmail(String to, String name, String subjectName, LocalDate lastDay, int daysLeft);
+    void sendSubscriptionExpiredEmail(String to, String name, String subjectName, LocalDate lastDay);
 }

@@ -27,6 +27,7 @@ public interface UserRepo extends JpaRepository<User, Long> {
     @Query("select u from User u where u.id = :id")
     Optional<User> findByIdForUpdate(@Param("id") Long id);
     List<User> findAllByRole(Role role);
+    List<User> findAllByRoleAndAccountStatus(Role role, AccountStatus status);
     List<User> findAllByGradesContaining(Grade grade);
     List<User> findAllBySubjectsContaining(Subject subject);
 

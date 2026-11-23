@@ -45,6 +45,7 @@ public class VideoImpl {
     private final VideoStorageImpl storage;
     private final PlaybackTokenImpl playbackTokens;
     private final ChangeLogImpl changeLog;
+    private final SubscriptionImpl subscriptions;
 
     @Transactional
     public Video upload(User uploader, CreateVideoRequest meta, MultipartFile file) {
@@ -100,14 +101,18 @@ public class VideoImpl {
         }
         final Grade gradeFilter = filterGrade;
 
-        // A student who is not active (waiting for activation, or subscription over) only gets the OTHER videos
-        boolean restricted = viewer.getRole() == Role.STUDENT && viewer.getAccountStatus() != AccountStatus.ACTIVE;
+        // A student only gets the subjects they have a running subscription for, plus the OTHER videos.
+        // null = no restriction (teachers and admins).
+        final Set<Subject> subscribed = viewer.getRole() == Role.STUDENT
+                ? subscriptions.activeSubjects(viewer.getId())
+                : null;
 
-        List<Chapter> chapters = (subject == Subject.OTHER || restricted)
+        List<Chapter> chapters = (subject == Subject.OTHER)
                 ? List.of()
                 : chapterRepo.search(subject, gradeFilter).stream()
                         // Students do not see the "Unspecified" chapters (videos not sorted yet, or outdated)
                         .filter(c -> !(viewer.getRole() == Role.STUDENT && c.isUnspecified()))
+                        .filter(c -> subscribed == null || subscribed.contains(c.getSubject()))
                         .toList();
 
         Map<Long, List<Video>> byChapter = new HashMap<>();
@@ -115,7 +120,7 @@ public class VideoImpl {
         for (Video video : videoRepo.search(subject)) { // oldest first
             if (video.getChapter() != null) {
                 byChapter.computeIfAbsent(video.getChapter().getId(), k -> new ArrayList<>()).add(video);
-            } else if ((!restricted || video.getSubject() == Subject.OTHER)
+            } else if ((subscribed == null || video.getSubject() == Subject.OTHER || subscribed.contains(video.getSubject()))
                     && (gradeFilter == null || video.getGrade() == gradeFilter || video.getGrade() == Grade.ALL)) {
                 other.add(video);
             }
@@ -274,12 +279,12 @@ public class VideoImpl {
         if (video.getChapter() != null && video.getChapter().isUnspecified()) {
             throw new VideoAccessException("NOT_AVAILABLE", "This video is not available yet");
         }
-        // Pending or deactivated students may only watch the OTHER videos (how to use the platform, payment...)
-        if (viewer.getAccountStatus() != AccountStatus.ACTIVE && video.getSubject() != Subject.OTHER) {
-            String reason = viewer.getAccountStatus() == AccountStatus.PENDING
-                    ? "Your account is waiting for activation. Only the Other videos are available until then."
-                    : "Your subscription has ended. Only the Other videos are available.";
-            throw new VideoAccessException("ACCOUNT_NOT_ACTIVE", reason);
+        // A subject needs a running subscription. The OTHER videos are open to everybody.
+        if (video.getSubject() != Subject.OTHER
+                && !subscriptions.activeSubjects(viewer.getId()).contains(video.getSubject())) {
+            throw new VideoAccessException("NOT_SUBSCRIBED", "You are not subscribed to "
+                    + subjectName(video.getSubject()) + ", or your subscription has ended. "
+                    + "After you pay, an administrator unlocks it.");
         }
     }
 
@@ -294,6 +299,11 @@ public class VideoImpl {
             throw new VideoAccessException("PREVIOUS_VIDEOS_MISSING",
                     "Watch the previous videos of this chapter first: " + titles(blocked));
         }
+    }
+
+    private static String subjectName(Subject subject) {
+        String name = subject.name().toLowerCase();
+        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
 
     private static String titles(List<Video> videos) {

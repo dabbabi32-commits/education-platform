@@ -1,10 +1,10 @@
 package com.example.education_platform.Controller;
 
+import com.example.education_platform.DTO.Dtos.AdminEditUserRequest;
 import com.example.education_platform.DTO.Dtos.InviteRequest;
 import com.example.education_platform.DTO.Dtos.MessageResponse;
 import com.example.education_platform.DTO.Dtos.RegisterRequest;
-import com.example.education_platform.DTO.Dtos.UpdateStatusRequest;
-import com.example.education_platform.DTO.Dtos.UpdateUserRequest;
+import com.example.education_platform.DTO.Dtos.SettingsRequest;
 import com.example.education_platform.DTO.Dtos.UserResponse;
 import com.example.education_platform.Model.AccountStatus;
 import com.example.education_platform.Model.Grade;
@@ -59,17 +59,14 @@ public class UserController {
         return ResponseEntity.accepted().body(new MessageResponse("Invitation sent to " + req.email()));
     }
 
-    @PutMapping("/{id}")
+    // Fix the details of an account (for example a mistake made while signing up). Never the password or the role.
+    @PutMapping("/{id}/profile")
     @PreAuthorize("hasRole('ADMIN')")
-    public UserResponse updateUser(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest req) {
-        return UserResponse.from(userService.updateUser(id, req.toUser()));
-    }
-
-    // Activate or deactivate a student. PUT and not PATCH, because the CORS settings allow PUT.
-    @PutMapping("/{id}/status")
-    @PreAuthorize("hasRole('ADMIN')")
-    public UserResponse changeStatus(@PathVariable Long id, @Valid @RequestBody UpdateStatusRequest req) {
-        return UserResponse.from(userService.changeAccountStatus(id, req.status()));
+    public UserResponse editProfile(@PathVariable Long id,
+                                    @Valid @RequestBody AdminEditUserRequest req,
+                                    @AuthenticationPrincipal User admin) {
+        return UserResponse.from(userService.updateProfile(
+                admin, id, req.name(), req.accountName(), req.email(), req.phoneNumber(), req.grade()));
     }
 
     @DeleteMapping("/{id}")
@@ -82,12 +79,21 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
-    // ---- read operations ----
+    // ---- the person who is logged in ----
 
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal User current) {
         return UserResponse.from(current);
     }
+
+    // The Settings page: emails about the subscriptions on or off
+    @PutMapping("/me/settings")
+    @PreAuthorize("isAuthenticated()")
+    public UserResponse updateSettings(@Valid @RequestBody SettingsRequest req, @AuthenticationPrincipal User me) {
+        return UserResponse.from(userService.updateSettings(me.getId(), req.emailNotifications()));
+    }
+
+    // ---- read operations ----
 
     // Optional filters for the admin "Users" page: ?role=STUDENT&status=PENDING
     @GetMapping

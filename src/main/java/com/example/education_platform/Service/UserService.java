@@ -11,16 +11,19 @@ import java.util.Optional;
 
 public interface UserService {
     User createUser(User user);
-    User updateUser(Long id, User changes);
+
+    // Admin: fixes the details of an account (for example a mistake made while signing up).
+    // Never the password and never the role. grade is for students.
+    User updateProfile(User admin, Long id, String name, String accountName, String email, String phoneNumber, Grade grade);
+
+    // The person turns the emails about their subscriptions on or off
+    User updateSettings(Long userId, boolean emailNotifications);
 
     // Throws IllegalArgumentException if the new password equals the current one
     void changePassword(Long userId, String newRawPassword);
 
     // True if rawPassword is the password that was replaced during the last few days
     boolean isRecentlyReplacedPassword(String accountName, String rawPassword);
-
-    // Admin: ACTIVE or DISABLED, for a student only. A student who becomes ACTIVE gets an email.
-    User changeAccountStatus(Long id, AccountStatus status);
 
     // Both filters are optional
     List<User> search(Role role, AccountStatus status);
