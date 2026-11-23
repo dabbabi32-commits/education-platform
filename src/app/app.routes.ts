@@ -10,6 +10,9 @@ import { LoginComponent } from './components/login/login.component';
 import { OrganizeComponent } from './components/organize/organize.component';
 import { RegisterRequestComponent } from './components/register-request/register-request.component';
 import { ResetPasswordComponent } from './components/reset-password/reset-password.component';
+import { PricesAdminComponent } from './components/prices-admin/prices-admin.component';
+import { PricesComponent } from './components/prices/prices.component';
+import { SettingsComponent } from './components/settings/settings.component';
 import { ShellComponent } from './components/shell/shell.component';
 import { UsersAdminComponent } from './components/users-admin/users-admin.component';
 import { VideoUploadComponent } from './components/video-upload/video-upload.component';
@@ -52,6 +55,10 @@ export const routes: Routes = [
       { path: 'account', component: AccountComponent },
       { path: 'pair', component: AccountComponent, canActivate: [roleGuard('STUDENT', 'PARENT')] },
       { path: 'children', component: ChildrenComponent, canActivate: [roleGuard('PARENT')] },
+      { path: 'settings', component: SettingsComponent },
+      // Prices and offers: everybody who is logged in can see them, the admin edits them
+      { path: 'prices', component: PricesComponent },
+      { path: 'admin/prices', component: PricesAdminComponent, canActivate: [roleGuard('ADMIN')] },
       { path: '', pathMatch: 'full', redirectTo: 'home' },
     ],
   },

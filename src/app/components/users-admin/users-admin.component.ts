@@ -1,15 +1,21 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ACCOUNT_STATUSES, AccountStatus } from '../../models/account-status.model';
+import { Grade, SPECIFIC_GRADES } from '../../models/grade.model';
 import { ROLES, Role } from '../../models/role.model';
+import { Subject } from '../../models/subject.model';
+import { SubscriptionInfo } from '../../models/subscription.model';
 import { User } from '../../models/user.model';
 import { AuthService } from '../../services/auth.service';
 import { PendingAccountsService } from '../../services/pending-accounts.service';
+import { PricingService } from '../../services/pricing.service';
+import { SubscriptionService } from '../../services/subscription.service';
 import { UserService } from '../../services/user.service';
 import { getErrorMessage } from '../../utils/error.util';
-import { accountStatusLabel, gradeLabel, roleLabel } from '../../utils/label.util';
+import { accountStatusLabel, formatDate, gradeLabel, roleLabel, subjectLabel } from '../../utils/label.util';
 
-// Admin page: see the accounts, activate students who are waiting, deactivate those whose subscription is over
+// Admin page: the accounts. For a student: choose the subjects they can watch (after they paid), renew in advance.
+// For anybody: fix a mistake made while signing up (never the password).
 @Component({
   selector: 'app-users-admin',
   imports: [DatePipe],
@@ -19,23 +25,43 @@ export class UsersAdminComponent implements OnInit {
   private readonly users = inject(UserService);
   private readonly auth = inject(AuthService);
   private readonly pending = inject(PendingAccountsService);
+  private readonly subscriptionService = inject(SubscriptionService);
+  protected readonly pricing = inject(PricingService);
 
   protected readonly roles = ROLES;
   protected readonly statuses = ACCOUNT_STATUSES;
+  protected readonly grades = SPECIFIC_GRADES;
+  protected readonly monthOptions = [1, 2, 3, 4, 5, 6, 12];
   protected readonly roleLabel = roleLabel;
   protected readonly accountStatusLabel = accountStatusLabel;
+  protected readonly subjectLabel = subjectLabel;
+  protected readonly formatDate = formatDate;
 
-  // The page opens on what needs attention: students waiting for activation
+  // The page opens on what needs attention: students who never subscribed
   protected readonly role = signal<Role | ''>('STUDENT');
   protected readonly status = signal<AccountStatus | ''>('PENDING');
 
   protected readonly items = signal<User[]>([]);
   protected readonly loading = signal(true);
-  protected readonly busyId = signal<number | null>(null);
+  protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly success = signal<string | null>(null);
 
+  // Subscriptions panel
+  protected readonly subscriptionsOf = signal<User | null>(null);
+  protected readonly infos = signal<SubscriptionInfo[]>([]);
+  protected readonly months = signal(1);
+
+  // Edit panel
+  protected readonly editing = signal<User | null>(null);
+  protected readonly editName = signal('');
+  protected readonly editAccountName = signal('');
+  protected readonly editEmail = signal('');
+  protected readonly editPhone = signal('');
+  protected readonly editGrade = signal<Grade | ''>('');
+
   ngOnInit(): void {
+    this.pricing.refresh();
     this.load();
   }
 
@@ -58,46 +84,169 @@ export class UsersAdminComponent implements OnInit {
     return grades.length > 0 ? grades.join(', ') : '—';
   }
 
-  protected activate(user: User): void {
-    this.changeStatus(user, 'ACTIVE', `${user.name} is now active. An email was sent.`);
+  // ---- subscriptions ----
+
+  protected openSubscriptions(user: User): void {
+    this.closeEdit();
+    this.subscriptionsOf.set(user);
+    this.infos.set([]);
+    this.error.set(null);
+    this.success.set(null);
+    this.subscriptionService.ofStudent(user.id).subscribe({
+      next: (infos) => this.infos.set(infos),
+      error: (err) => this.error.set(getErrorMessage(err)),
+    });
   }
 
-  protected deactivate(user: User): void {
-    if (!window.confirm(`Deactivate ${user.name}? They will only see the Other videos.`)) {
+  protected closeSubscriptions(): void {
+    this.subscriptionsOf.set(null);
+  }
+
+  protected onMonthsChange(event: Event): void {
+    this.months.set(Number((event.target as HTMLSelectElement).value));
+  }
+
+  protected isRunning(info: SubscriptionInfo): boolean {
+    return info.state === 'ACTIVE' || info.state === 'EXPIRING_SOON';
+  }
+
+  protected price(subject: Subject): string {
+    const amount = this.pricing.priceOf(subject)?.amount;
+    return amount === null || amount === undefined ? '' : `${amount} ${this.pricing.data()?.currency ?? ''} / month`;
+  }
+
+  // Starts a subscription, or renews it. A running subscription gets the new months AFTER its current end.
+  protected grant(info: SubscriptionInfo): void {
+    const student = this.subscriptionsOf();
+    if (!student) {
       return;
     }
-    this.changeStatus(user, 'DISABLED', `${user.name} is now deactivated.`);
+    this.busy.set(true);
+    this.error.set(null);
+    this.subscriptionService.grant(student.id, info.subject, this.months()).subscribe({
+      next: (infos) => {
+        this.infos.set(infos);
+        this.busy.set(false);
+        this.success.set(
+          `${subjectLabel(info.subject)}: ${this.months()} month(s) ${this.isRunning(info) ? 'added' : 'started'} for ${student.name}.`,
+        );
+        this.pending.refresh();
+        this.load();
+      },
+      error: (err) => this.failed(err),
+    });
   }
+
+  protected cancelSubscription(info: SubscriptionInfo): void {
+    const student = this.subscriptionsOf();
+    if (!student || info.id === null) {
+      return;
+    }
+    if (!window.confirm(`Cancel the ${subjectLabel(info.subject)} subscription of ${student.name} now?`)) {
+      return;
+    }
+    this.busy.set(true);
+    this.error.set(null);
+    this.subscriptionService.cancel(info.id).subscribe({
+      next: (infos) => {
+        this.infos.set(infos);
+        this.busy.set(false);
+        this.success.set(`The ${subjectLabel(info.subject)} subscription of ${student.name} was cancelled.`);
+        this.pending.refresh();
+        this.load();
+      },
+      error: (err) => this.failed(err),
+    });
+  }
+
+  // ---- editing an account ----
+
+  protected openEdit(user: User): void {
+    this.closeSubscriptions();
+    this.editing.set(user);
+    this.editName.set(user.name);
+    this.editAccountName.set(user.accountName);
+    this.editEmail.set(user.email ?? '');
+    this.editPhone.set(user.phoneNumber ?? '');
+    this.editGrade.set(user.grades.find((g) => g !== 'ALL') ?? '');
+    this.error.set(null);
+    this.success.set(null);
+  }
+
+  protected closeEdit(): void {
+    this.editing.set(null);
+  }
+
+  protected onSaveEdit(event: Event): void {
+    event.preventDefault();
+    const user = this.editing();
+    if (!user) {
+      return;
+    }
+    const name = this.editName().trim();
+    const accountName = this.editAccountName().trim();
+    const phone = this.editPhone().trim();
+    if (!name) {
+      this.error.set('Please enter a name.');
+      return;
+    }
+    if (accountName.length < 3 || accountName.length > 30) {
+      this.error.set('The account name must have between 3 and 30 characters.');
+      return;
+    }
+    if (user.role === 'STUDENT' && !this.editGrade()) {
+      this.error.set('A student needs a grade.');
+      return;
+    }
+    if (phone && !/^\+?[0-9 ]{6,20}$/.test(phone)) {
+      this.error.set('The phone number can only contain digits, spaces and an optional + at the start.');
+      return;
+    }
+
+    this.busy.set(true);
+    this.error.set(null);
+    this.users
+      .updateProfile(user.id, {
+        name,
+        accountName,
+        email: this.editEmail().trim() || null,
+        phoneNumber: phone || null,
+        grade: user.role === 'STUDENT' ? this.editGrade() || null : null,
+      })
+      .subscribe({
+        next: (saved) => {
+          this.busy.set(false);
+          this.editing.set(null);
+          this.success.set(`The account of ${saved.name} was updated.`);
+          this.load();
+        },
+        error: (err) => this.failed(err),
+      });
+  }
+
+  // ---- deleting ----
 
   protected remove(user: User): void {
-    if (!window.confirm(`Delete the account of ${user.name}? Their watch history is deleted too. This cannot be undone.`)) {
+    if (!window.confirm(`Delete the account of ${user.name}? Their watch history and subscriptions are deleted too. This cannot be undone.`)) {
       return;
     }
-    this.busyId.set(user.id);
+    this.busy.set(true);
     this.users.deleteUser(user.id).subscribe({
-      next: () => this.afterChange(`${user.name} was deleted.`),
+      next: () => {
+        this.busy.set(false);
+        this.error.set(null);
+        this.success.set(`${user.name} was deleted.`);
+        this.closeSubscriptions();
+        this.closeEdit();
+        this.pending.refresh();
+        this.load();
+      },
       error: (err) => this.failed(err),
     });
-  }
-
-  private changeStatus(user: User, status: AccountStatus, message: string): void {
-    this.busyId.set(user.id);
-    this.users.changeStatus(user.id, status).subscribe({
-      next: () => this.afterChange(message),
-      error: (err) => this.failed(err),
-    });
-  }
-
-  private afterChange(message: string): void {
-    this.busyId.set(null);
-    this.error.set(null);
-    this.success.set(message);
-    this.pending.refresh(); // the number next to "Users" in the sidebar
-    this.load();
   }
 
   private failed(err: unknown): void {
-    this.busyId.set(null);
+    this.busy.set(false);
     this.success.set(null);
     this.error.set(getErrorMessage(err));
   }

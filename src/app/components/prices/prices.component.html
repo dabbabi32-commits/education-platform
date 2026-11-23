@@ -1,0 +1,41 @@
+<section class="card wide">
+  <h1>Prices and offers</h1>
+  <p class="subtitle">
+    Each subject is paid by the month, outside the platform. After your payment, an administrator unlocks the subjects
+    you chose. The Other videos are free.
+  </p>
+
+  @if (isAdmin()) {
+    <p><a routerLink="/admin/prices">Edit the prices and the offers</a></p>
+  }
+
+  @if (pricing.data(); as data) {
+    <div class="price-grid">
+      @for (p of data.prices; track p.subject) {
+        <div class="price-card">
+          <h2>{{ subjectLabel(p.subject) }}</h2>
+          @if (p.amount !== null) {
+            <p class="amount">{{ p.amount | number: '1.0-2' }} {{ data.currency }}</p>
+            <p class="meta">per month</p>
+          } @else {
+            <p class="meta">Price not set yet</p>
+          }
+        </div>
+      }
+    </div>
+
+    @if (data.offers.length > 0) {
+      <h2 class="section-title">Offers</h2>
+      @for (o of data.offers; track o.id) {
+        <div class="offer-card">
+          <h3>{{ o.title }}</h3>
+          @if (o.description) {
+            <p>{{ o.description }}</p>
+          }
+        </div>
+      }
+    }
+  } @else {
+    <p class="meta">Loading…</p>
+  }
+</section>

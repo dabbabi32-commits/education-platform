@@ -6,7 +6,13 @@ import { AccountStatus } from '../models/account-status.model';
 import { Grade } from '../models/grade.model';
 import { Role } from '../models/role.model';
 import { Subject } from '../models/subject.model';
-import { InviteRequest, MessageResponse, RegisterRequest, UpdateUserRequest, User } from '../models/user.model';
+import {
+  AdminEditUserRequest,
+  InviteRequest,
+  MessageResponse,
+  RegisterRequest,
+  User,
+} from '../models/user.model';
 
 // One method per endpoint of the backend UserController.
 // The roles in the comments are what the backend currently enforces.
@@ -25,9 +31,9 @@ export class UserService {
     return this.http.post<MessageResponse>(`${this.baseUrl}/invite`, request);
   }
 
-  // ADMIN
-  updateUser(id: number, request: UpdateUserRequest): Observable<User> {
-    return this.http.put<User>(`${this.baseUrl}/${id}`, request);
+  // ADMIN: fixes the details of an account (never the password or the role)
+  updateProfile(id: number, request: AdminEditUserRequest): Observable<User> {
+    return this.http.put<User>(`${this.baseUrl}/${id}/profile`, request);
   }
 
   // ADMIN
@@ -40,6 +46,11 @@ export class UserService {
     return this.http.get<User>(`${this.baseUrl}/me`);
   }
 
+  // any logged-in user: the emails about the subscriptions on or off
+  updateSettings(emailNotifications: boolean): Observable<User> {
+    return this.http.put<User>(`${this.baseUrl}/me/settings`, { emailNotifications });
+  }
+
   // ADMIN. Both filters are optional, for example { role: 'STUDENT', status: 'PENDING' }.
   getAllUsers(filters: { role?: Role; status?: AccountStatus } = {}): Observable<User[]> {
     let params = new HttpParams();
@@ -50,11 +61,6 @@ export class UserService {
       params = params.set('status', filters.status);
     }
     return this.http.get<User[]>(this.baseUrl, { params });
-  }
-
-  // ADMIN: activate (ACTIVE) or deactivate (DISABLED) a student. A student who becomes ACTIVE gets an email.
-  changeStatus(id: number, status: AccountStatus): Observable<User> {
-    return this.http.put<User>(`${this.baseUrl}/${id}/status`, { status });
   }
 
   // ADMIN

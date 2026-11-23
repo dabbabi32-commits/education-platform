@@ -9,7 +9,9 @@ import { SUBJECTS, Subject } from '../../models/subject.model';
 import { AuthService } from '../../services/auth.service';
 import { LibraryService } from '../../services/library.service';
 import { PendingAccountsService } from '../../services/pending-accounts.service';
-import { gradeLabel, subjectLabel } from '../../utils/label.util';
+import { PricingService } from '../../services/pricing.service';
+import { SubscriptionService } from '../../services/subscription.service';
+import { formatDate, gradeLabel, subjectLabel } from '../../utils/label.util';
 
 // A heading of the sidebar ("Math", or "Math · Grade 7" for teachers and admins) and its chapters
 interface ChapterGroup {
@@ -31,12 +33,15 @@ export class ShellComponent implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly library = inject(LibraryService);
   protected readonly pending = inject(PendingAccountsService);
+  protected readonly subscriptions = inject(SubscriptionService);
+  protected readonly pricing = inject(PricingService);
 
   protected readonly user = this.auth.currentUser;
   protected readonly subjects = SUBJECTS;
   protected readonly specificGrades = SPECIFIC_GRADES;
   protected readonly subjectLabel = subjectLabel;
   protected readonly gradeLabel = gradeLabel;
+  protected readonly formatDate = formatDate;
 
   protected readonly menuOpen = signal(false);
   protected readonly expanded = signal<number[]>([]); // ids of the chapters that are open
@@ -67,6 +72,32 @@ export class ShellComponent implements OnInit {
     return groups;
   });
 
+  // ---- banners for students and parents ----
+
+  // The text of the banner at the top: the active offers, or else the prices
+  protected readonly promoText = computed(() => {
+    const data = this.pricing.data();
+    if (!data) {
+      return '';
+    }
+    if (data.offers.length > 0) {
+      return data.offers.map((o) => o.title).join(' · ');
+    }
+    const prices = data.prices
+      .filter((p) => p.amount !== null)
+      .map((p) => `${subjectLabel(p.subject)} ${p.amount} ${data.currency} / month`);
+    return prices.length > 0 ? 'Prices: ' + prices.join(' · ') : '';
+  });
+  protected readonly showPromo = computed(() => (this.isStudent() || this.isParent()) && this.promoText() !== '');
+
+  // A subscription in its last 4 days, and one that ended in the last 2 weeks
+  protected readonly expiringSubscriptions = computed(() =>
+    this.subscriptions.mine().filter((s) => s.state === 'EXPIRING_SOON'),
+  );
+  protected readonly recentlyEnded = computed(() =>
+    this.subscriptions.mine().filter((s) => s.state === 'EXPIRED' && (s.daysSinceEnd ?? 99) <= 14),
+  );
+
   constructor() {
     // Know which video is open (to highlight it), whenever the address changes
     this.router.events
@@ -95,6 +126,20 @@ export class ShellComponent implements OnInit {
     if (this.isAdmin()) {
       this.pending.refresh();
     }
+    if (this.isStudent()) {
+      this.subscriptions.refreshMine();
+    }
+    if (this.isStudent() || this.isParent()) {
+      this.pricing.refresh();
+    }
+  }
+
+  // True if the student can watch at least one subject right now (until the answer arrives, say yes)
+  protected hasSubscription(): boolean {
+    return (
+      !this.subscriptions.loaded() ||
+      this.subscriptions.mine().some((s) => s.state === 'ACTIVE' || s.state === 'EXPIRING_SOON')
+    );
   }
 
   protected isParent(): boolean {

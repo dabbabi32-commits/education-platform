@@ -36,3 +36,12 @@ export function accountStatusLabel(status: AccountStatus): string {
       return 'Deactivated';
   }
 }
+
+// "2026-12-20" -> "20 Dec 2026"
+export function formatDate(isoDate: string): string {
+  return new Date(isoDate + 'T00:00:00').toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}

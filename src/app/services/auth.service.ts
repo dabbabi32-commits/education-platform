@@ -113,6 +113,12 @@ export class AuthService {
     });
   }
 
+  // Replaces the person we know about (for example after they changed a setting)
+  setCurrentUser(user: User): void {
+    this.user.set(user);
+    this.writeStorage(USER_KEY, JSON.stringify(user));
+  }
+
   hasRole(role: Role): boolean {
     return this.user()?.role === role;
   }

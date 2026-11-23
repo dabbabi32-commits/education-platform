@@ -12,6 +12,7 @@ export interface User {
   phoneNumber: string | null; // optional
   accountStatus: AccountStatus; // PENDING, ACTIVE or DISABLED (only students are not ACTIVE)
   statusChangedAt: string | null; // for a pending student: when they signed up
+  emailNotifications: boolean; // emails about the subscriptions (Settings page)
   role: Role;
   grades: Grade[];
   subjects: Subject[];
@@ -78,11 +79,17 @@ export interface RegisterRequest {
   subjects?: Subject[];
 }
 
-// Backend: UpdateUserRequest (only the fields you send are changed)
-export interface UpdateUserRequest {
-  name?: string;
-  password?: string;
-  role?: Role;
-  grades?: Grade[];
-  subjects?: Subject[];
+// Admin: fixes the details of an account (never the password or the role).
+// The grade is for students. If the account name changes, the person has to log in again.
+export interface AdminEditUserRequest {
+  name: string;
+  accountName: string;
+  email: string | null;
+  phoneNumber: string | null;
+  grade: Grade | null;
+}
+
+// The person turns the emails about their subscriptions on or off (Settings page)
+export interface SettingsRequest {
+  emailNotifications: boolean;
 }

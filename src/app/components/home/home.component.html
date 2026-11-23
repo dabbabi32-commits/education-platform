@@ -3,15 +3,24 @@
     <h1>Welcome {{ u.accountName }} ({{ u.role | titlecase }})</h1>
   }
 
-  @if (isStudent() && accountStatus() === 'PENDING') {
-    <div class="alert info" role="status">
-      Your account is waiting for activation. In the meantime you can watch the Other videos in the sidebar:
-      how to use the platform, payment methods and news.
-    </div>
-  } @else if (isStudent() && accountStatus() === 'DISABLED') {
-    <div class="alert info" role="status">
-      Your subscription has ended. The Other videos in the sidebar explain how to renew it.
-    </div>
+  @if (isStudent()) {
+    <h2 class="section-title">My subscriptions</h2>
+    <ul class="subscription-list">
+      @for (s of subscriptions.mine(); track s.subject) {
+        <li>
+          <span>
+            <strong>{{ subjectLabel(s.subject) }}</strong>
+            <span class="meta" style="display: block">{{ stateText(s) }}</span>
+          </span>
+          <span class="meta">{{ price(s.subject) }}</span>
+        </li>
+      }
+    </ul>
+    <p class="meta">
+      The Other videos are open to everybody. After you pay, an administrator unlocks the subjects you chose.
+      See the <a routerLink="/prices">prices and offers</a>.
+    </p>
+    <p class="subtitle">Choose a chapter in the sidebar, then a video, to start.</p>
   } @else if (isParent()) {
     <p class="subtitle">
       Use My account (top right) to link a student, then My children in the sidebar to follow their progress.

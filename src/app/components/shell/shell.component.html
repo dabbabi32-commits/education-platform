@@ -12,11 +12,32 @@
             <div class="account-info">{{ u.accountName }} · {{ u.role }}</div>
           }
           <a role="menuitem" routerLink="/account" (click)="menuOpen.set(false)">My account</a>
+          <a role="menuitem" routerLink="/settings" (click)="menuOpen.set(false)">Settings</a>
           <button type="button" role="menuitem" (click)="logout()">Log out</button>
         </div>
       }
     </div>
   </header>
+
+  @if (showPromo()) {
+    <div class="promo-bar" role="region" aria-label="Prices and offers">
+      <span>{{ promoText() }}</span>
+      <a routerLink="/prices">Prices and offers</a>
+    </div>
+  }
+  @for (s of expiringSubscriptions(); track s.subject) {
+    <div class="expiry-bar" role="status">
+      Your {{ subjectLabel(s.subject) }} subscription ends on {{ s.lastDay ? formatDate(s.lastDay) : '' }}
+      ({{ s.daysLeft }} day(s) left). You can renew it before it is over: after you pay, an administrator unlocks the
+      next month in advance. <a routerLink="/prices">See the prices</a>
+    </div>
+  }
+  @for (s of recentlyEnded(); track s.subject) {
+    <div class="expiry-bar ended" role="status">
+      Your {{ subjectLabel(s.subject) }} subscription ended on {{ s.lastDay ? formatDate(s.lastDay) : '' }}.
+      After you pay, an administrator can renew it. <a routerLink="/prices">See the prices</a>
+    </div>
+  }
 
   <div class="shell-body">
     <aside class="sidebar">
@@ -27,6 +48,7 @@
           }
           <a class="action-button" routerLink="/videos/upload">Upload video</a>
           @if (isAdmin()) {
+            <a class="action-button" routerLink="/admin/prices">Prices</a>
             <a class="action-button" routerLink="/admin/organize">Organize</a>
             <a class="action-button" routerLink="/admin/invite">Invite</a>
             <a class="action-button" routerLink="/admin/users">
@@ -79,13 +101,10 @@
         @if (isStudent() && !studentGrade()) {
           <div class="alert info" role="status">Your account has no grade yet. Please ask an administrator.</div>
         }
-        @if (isStudent() && accountStatus() === 'PENDING') {
+        @if (isStudent() && !hasSubscription()) {
           <div class="alert info" role="status">
-            Your account is waiting for activation. Until an administrator activates it, only the Other videos are available.
-          </div>
-        } @else if (isStudent() && accountStatus() === 'DISABLED') {
-          <div class="alert info" role="status">
-            Your subscription has ended. Only the Other videos are available: you will find the payment methods there.
+            You have no running subscription, so only the Other videos are available. After you pay, an administrator
+            unlocks the subjects you chose. See the <a routerLink="/prices">prices</a>.
           </div>
         }
         @if (library.error()) {
