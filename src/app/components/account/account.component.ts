@@ -1,3 +1,4 @@
+import { BackLinkComponent } from '../back-link/back-link.component';
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -16,7 +17,7 @@ const MAX_STUDENTS = 4;
 // The page is also opened by the QR code: /pair?code=ABCDEFGH
 @Component({
   selector: 'app-account',
-  imports: [DatePipe],
+  imports: [BackLinkComponent, DatePipe],
   templateUrl: './account.component.html',
 })
 export class AccountComponent implements OnInit {

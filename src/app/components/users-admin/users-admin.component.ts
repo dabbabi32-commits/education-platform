@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
 import { ACCOUNT_STATUSES, AccountStatus } from '../../models/account-status.model';
 import { Grade, SPECIFIC_GRADES } from '../../models/grade.model';
 import { ROLES, Role } from '../../models/role.model';
@@ -243,6 +243,52 @@ export class UsersAdminComponent implements OnInit {
       },
       error: (err) => this.failed(err),
     });
+  }
+
+  // ---- the windows ----
+
+  // Escape closes the window that is open
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.subscriptionsOf()) {
+      this.closeSubscriptions();
+    } else if (this.editing()) {
+      this.requestCloseEdit();
+    }
+  }
+
+  // Only a press on the dark area itself closes the window, not a press inside it
+  protected onBackdrop(event: MouseEvent, which: 'subscriptions' | 'edit'): void {
+    if (event.target !== event.currentTarget) {
+      return;
+    }
+    if (which === 'subscriptions') {
+      this.closeSubscriptions();
+    } else {
+      this.requestCloseEdit();
+    }
+  }
+
+  // Closing the edit window with typed changes would lose them: ask first
+  protected requestCloseEdit(): void {
+    if (this.editIsDirty() && !window.confirm('Close without saving your changes?')) {
+      return;
+    }
+    this.closeEdit();
+  }
+
+  private editIsDirty(): boolean {
+    const user = this.editing();
+    if (!user) {
+      return false;
+    }
+    return (
+      this.editName() !== user.name ||
+      this.editAccountName() !== user.accountName ||
+      this.editEmail() !== (user.email ?? '') ||
+      this.editPhone() !== (user.phoneNumber ?? '') ||
+      this.editGrade() !== (user.grades.find((g) => g !== 'ALL') ?? '')
+    );
   }
 
   private failed(err: unknown): void {

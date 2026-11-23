@@ -23,19 +23,26 @@
     <div class="promo-bar" role="region" aria-label="Prices and offers">
       <span>{{ promoText() }}</span>
       <a routerLink="/prices">Prices and offers</a>
+      <button type="button" class="bar-close" aria-label="Close this banner" (click)="banners.dismiss(promoKey())">×</button>
     </div>
   }
   @for (s of expiringSubscriptions(); track s.subject) {
     <div class="expiry-bar" role="status">
-      Your {{ subjectLabel(s.subject) }} subscription ends on {{ s.lastDay ? formatDate(s.lastDay) : '' }}
-      ({{ s.daysLeft }} day(s) left). You can renew it before it is over: after you pay, an administrator unlocks the
-      next month in advance. <a routerLink="/prices">See the prices</a>
+      <span>
+        Your {{ subjectLabel(s.subject) }} subscription ends on {{ s.lastDay ? formatDate(s.lastDay) : '' }}
+        ({{ s.daysLeft }} day(s) left). You can renew it before it is over: after you pay, an administrator unlocks the
+        next month in advance. <a routerLink="/prices">See the prices</a>
+      </span>
+      <button type="button" class="bar-close" aria-label="Close this warning" (click)="banners.dismiss(expiringKey(s))">×</button>
     </div>
   }
   @for (s of recentlyEnded(); track s.subject) {
     <div class="expiry-bar ended" role="status">
-      Your {{ subjectLabel(s.subject) }} subscription ended on {{ s.lastDay ? formatDate(s.lastDay) : '' }}.
-      After you pay, an administrator can renew it. <a routerLink="/prices">See the prices</a>
+      <span>
+        Your {{ subjectLabel(s.subject) }} subscription ended on {{ s.lastDay ? formatDate(s.lastDay) : '' }}.
+        After you pay, an administrator can renew it. <a routerLink="/prices">See the prices</a>
+      </span>
+      <button type="button" class="bar-close" aria-label="Close this warning" (click)="banners.dismiss(endedKey(s))">×</button>
     </div>
   }
 

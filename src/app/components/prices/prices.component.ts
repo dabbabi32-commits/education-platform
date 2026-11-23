@@ -1,3 +1,4 @@
+import { BackLinkComponent } from '../back-link/back-link.component';
 import { DecimalPipe } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -8,7 +9,7 @@ import { subjectLabel } from '../../utils/label.util';
 // Prices of a month of each subject, and the offers. Payments are made outside the app.
 @Component({
   selector: 'app-prices',
-  imports: [DecimalPipe, RouterLink],
+  imports: [BackLinkComponent, DecimalPipe, RouterLink],
   templateUrl: './prices.component.html',
 })
 export class PricesComponent implements OnInit {

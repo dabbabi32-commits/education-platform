@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { API_URL } from '../config/api.config';
 import { Role } from '../models/role.model';
+import { BannerService } from './banner.service';
 import {
   AuthResponse,
   CompleteRegistrationRequest,
@@ -25,6 +26,7 @@ const USER_KEY = 'auth_user';
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly banners = inject(BannerService);
 
   private readonly user = signal<User | null>(this.readStoredUser());
   private token: string | null = this.readStorage(TOKEN_KEY);
@@ -81,6 +83,7 @@ export class AuthService {
     this.user.set(null);
     this.removeStorage(TOKEN_KEY);
     this.removeStorage(USER_KEY);
+    this.banners.reset(); // the banners the person closed come back at the next login
   }
 
   getToken(): string | null {
@@ -129,6 +132,7 @@ export class AuthService {
   }
 
   private saveSession(response: AuthResponse): void {
+    this.banners.reset();
     this.token = response.token;
     this.user.set(response.user);
     this.writeStorage(TOKEN_KEY, response.token);

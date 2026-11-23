@@ -1,3 +1,4 @@
+import { BackLinkComponent } from '../back-link/back-link.component';
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -9,7 +10,7 @@ import { accountStatusLabel, gradeLabel, subjectLabel } from '../../utils/label.
 // Parents: how far each linked student has got. Only counts: no video titles.
 @Component({
   selector: 'app-children',
-  imports: [DatePipe, RouterLink],
+  imports: [BackLinkComponent, DatePipe, RouterLink],
   templateUrl: './children.component.html',
 })
 export class ChildrenComponent implements OnInit {

@@ -4,11 +4,13 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router
 import { filter } from 'rxjs';
 import { AccountStatus } from '../../models/account-status.model';
 import { ChapterWithVideos } from '../../models/chapter.model';
+import { SubscriptionInfo } from '../../models/subscription.model';
 import { SPECIFIC_GRADES, Grade } from '../../models/grade.model';
 import { SUBJECTS, Subject } from '../../models/subject.model';
 import { AuthService } from '../../services/auth.service';
 import { LibraryService } from '../../services/library.service';
 import { PendingAccountsService } from '../../services/pending-accounts.service';
+import { BannerService } from '../../services/banner.service';
 import { PricingService } from '../../services/pricing.service';
 import { SubscriptionService } from '../../services/subscription.service';
 import { formatDate, gradeLabel, subjectLabel } from '../../utils/label.util';
@@ -35,6 +37,7 @@ export class ShellComponent implements OnInit {
   protected readonly pending = inject(PendingAccountsService);
   protected readonly subscriptions = inject(SubscriptionService);
   protected readonly pricing = inject(PricingService);
+  protected readonly banners = inject(BannerService);
 
   protected readonly user = this.auth.currentUser;
   protected readonly subjects = SUBJECTS;
@@ -88,14 +91,24 @@ export class ShellComponent implements OnInit {
       .map((p) => `${subjectLabel(p.subject)} ${p.amount} ${data.currency} / month`);
     return prices.length > 0 ? 'Prices: ' + prices.join(' · ') : '';
   });
-  protected readonly showPromo = computed(() => (this.isStudent() || this.isParent()) && this.promoText() !== '');
+  // A banner is closed by its key. A new offer, price or warning has a new key, so it shows up again.
+  protected readonly promoKey = computed(() => 'promo:' + this.promoText());
+  protected readonly showPromo = computed(
+    () => (this.isStudent() || this.isParent()) && this.promoText() !== '' && !this.banners.isDismissed(this.promoKey()),
+  );
 
   // A subscription in its last 4 days, and one that ended in the last 2 weeks
   protected readonly expiringSubscriptions = computed(() =>
-    this.subscriptions.mine().filter((s) => s.state === 'EXPIRING_SOON'),
+    this.subscriptions
+      .mine()
+      .filter((s) => s.state === 'EXPIRING_SOON' && !this.banners.isDismissed(this.expiringKey(s))),
   );
   protected readonly recentlyEnded = computed(() =>
-    this.subscriptions.mine().filter((s) => s.state === 'EXPIRED' && (s.daysSinceEnd ?? 99) <= 14),
+    this.subscriptions
+      .mine()
+      .filter(
+        (s) => s.state === 'EXPIRED' && (s.daysSinceEnd ?? 99) <= 14 && !this.banners.isDismissed(this.endedKey(s)),
+      ),
   );
 
   constructor() {
@@ -132,6 +145,15 @@ export class ShellComponent implements OnInit {
     if (this.isStudent() || this.isParent()) {
       this.pricing.refresh();
     }
+  }
+
+  // The same subject with the same last day is the same warning (a renewal changes the last day: a new warning)
+  protected expiringKey(s: SubscriptionInfo): string {
+    return `expiring:${s.subject}:${s.lastDay}`;
+  }
+
+  protected endedKey(s: SubscriptionInfo): string {
+    return `ended:${s.subject}:${s.lastDay}`;
   }
 
   // True if the student can watch at least one subject right now (until the answer arrives, say yes)

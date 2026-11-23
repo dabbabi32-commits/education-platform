@@ -1,3 +1,4 @@
+import { BackLinkComponent } from '../back-link/back-link.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../services/auth.service';
 import { UserService } from '../../services/user.service';
@@ -6,6 +7,7 @@ import { getErrorMessage } from '../../utils/error.util';
 // Settings of the person who is logged in. For now: the emails about the subscriptions.
 @Component({
   selector: 'app-settings',
+  imports: [BackLinkComponent],
   templateUrl: './settings.component.html',
 })
 export class SettingsComponent {

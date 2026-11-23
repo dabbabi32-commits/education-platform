@@ -6,11 +6,14 @@
     <strong>Deactivated</strong> = all the subscriptions ended.
   </p>
 
-  @if (success()) {
-    <div class="alert success" role="status">{{ success() }}</div>
-  }
-  @if (error()) {
-    <div class="alert error" role="alert">{{ error() }}</div>
+  <!-- While a window is open, its messages are shown inside it -->
+  @if (!subscriptionsOf() && !editing()) {
+    @if (success()) {
+      <div class="alert success" role="status">{{ success() }}</div>
+    }
+    @if (error()) {
+      <div class="alert error" role="alert">{{ error() }}</div>
+    }
   }
 
   <div class="filters">
@@ -93,11 +96,22 @@
       </table>
     </div>
   }
+</section>
 
-  <!-- Subscriptions of one student -->
-  @if (subscriptionsOf(); as student) {
-    <div class="panel">
-      <h2>Subscriptions of {{ student.name }}</h2>
+<!-- Window: the subscriptions of one student. Click outside it (or press Escape) to close it. -->
+@if (subscriptionsOf(); as student) {
+  <div class="modal-backdrop" (mousedown)="onBackdrop($event, 'subscriptions')">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="subs-title">
+      <button type="button" class="modal-close" aria-label="Close" (click)="closeSubscriptions()">×</button>
+      <h2 id="subs-title">Subscriptions of {{ student.name }}</h2>
+
+      @if (success()) {
+        <div class="alert success" role="status">{{ success() }}</div>
+      }
+      @if (error()) {
+        <div class="alert error" role="alert">{{ error() }}</div>
+      }
+
       <p class="meta">
         Payments are made outside the app. After a payment, start or renew the subjects the student chose.
         Renewing a running subscription adds the months <strong>after</strong> its current end, so nothing is lost.
@@ -112,47 +126,56 @@
         </select>
       </div>
 
-      <table class="users-table">
-        <thead>
-          <tr><th>Subject</th><th>Status</th><th>Last day</th><th>Price</th><th></th></tr>
-        </thead>
-        <tbody>
-          @for (i of infos(); track i.subject) {
-            <tr>
-              <td><strong>{{ subjectLabel(i.subject) }}</strong></td>
-              <td>
-                @switch (i.state) {
-                  @case ('ACTIVE') { Active ({{ i.daysLeft }} days left) }
-                  @case ('EXPIRING_SOON') { Ends soon ({{ i.daysLeft }} day(s) left) }
-                  @case ('EXPIRED') { Ended }
-                  @default { Not subscribed }
-                }
-              </td>
-              <td>{{ i.lastDay ? formatDate(i.lastDay) : '—' }}</td>
-              <td>{{ price(i.subject) || '—' }}</td>
-              <td>
-                <div class="row-actions">
-                  <button type="button" class="primary small" [disabled]="busy()" (click)="grant(i)">
-                    {{ isRunning(i) ? 'Renew +' + months() + ' month(s)' : 'Start ' + months() + ' month(s)' }}
-                  </button>
-                  @if (i.id !== null) {
-                    <button type="button" class="link danger" [disabled]="busy()" (click)="cancelSubscription(i)">Cancel</button>
+      <div class="table-wrap">
+        <table class="users-table">
+          <thead>
+            <tr><th>Subject</th><th>Status</th><th>Last day</th><th>Price</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (i of infos(); track i.subject) {
+              <tr>
+                <td><strong>{{ subjectLabel(i.subject) }}</strong></td>
+                <td>
+                  @switch (i.state) {
+                    @case ('ACTIVE') { Active ({{ i.daysLeft }} days left) }
+                    @case ('EXPIRING_SOON') { Ends soon ({{ i.daysLeft }} day(s) left) }
+                    @case ('EXPIRED') { Ended }
+                    @default { Not subscribed }
                   }
-                </div>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+                </td>
+                <td>{{ i.lastDay ? formatDate(i.lastDay) : '—' }}</td>
+                <td>{{ price(i.subject) || '—' }}</td>
+                <td>
+                  <div class="row-actions">
+                    <button type="button" class="primary small" [disabled]="busy()" (click)="grant(i)">
+                      {{ isRunning(i) ? 'Renew +' + months() + ' month(s)' : 'Start ' + months() + ' month(s)' }}
+                    </button>
+                    @if (i.id !== null) {
+                      <button type="button" class="link danger" [disabled]="busy()" (click)="cancelSubscription(i)">Cancel</button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
       <p class="meta">The Other videos are open to everybody and need no subscription.</p>
-      <button type="button" class="link" (click)="closeSubscriptions()">Close</button>
     </div>
-  }
+  </div>
+}
 
-  <!-- Editing an account -->
-  @if (editing(); as account) {
-    <div class="panel">
-      <h2>Edit the account of {{ account.name }}</h2>
+<!-- Window: edit an account. Click outside it to close it (it asks first if you typed changes). -->
+@if (editing(); as account) {
+  <div class="modal-backdrop" (mousedown)="onBackdrop($event, 'edit')">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+      <button type="button" class="modal-close" aria-label="Close" (click)="requestCloseEdit()">×</button>
+      <h2 id="edit-title">Edit the account of {{ account.name }}</h2>
+
+      @if (error()) {
+        <div class="alert error" role="alert">{{ error() }}</div>
+      }
+
       <p class="meta">
         To fix a mistake made while signing up. The password cannot be changed here. If you change the account name,
         the person has to log in again.
@@ -192,9 +215,9 @@
         }
         <div class="row-actions">
           <button type="submit" class="primary small" [disabled]="busy()">Save</button>
-          <button type="button" class="link" (click)="closeEdit()">Cancel</button>
+          <button type="button" class="link" (click)="requestCloseEdit()">Cancel</button>
         </div>
       </form>
     </div>
-  }
-</section>
+  </div>
+}

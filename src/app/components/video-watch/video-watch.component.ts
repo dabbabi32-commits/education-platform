@@ -1,3 +1,4 @@
+import { BackLinkComponent } from '../back-link/back-link.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -10,7 +11,7 @@ import { formatSize, gradeLabel, subjectLabel } from '../../utils/label.util';
 
 @Component({
   selector: 'app-video-watch',
-  imports: [RouterLink],
+  imports: [BackLinkComponent, RouterLink],
   templateUrl: './video-watch.component.html',
 })
 export class VideoWatchComponent implements OnInit {
