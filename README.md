@@ -1,59 +1,102 @@
-# EducationFrontend
+# Education Platform: Frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.4.
+Web app for an online learning platform for 7th to 9th grade students (Math and Physics). Students watch video
+chapters in order, parents follow their children's progress, teachers upload videos, and admins manage the courses,
+the subscriptions and the prices.
 
-## Development server
+This is the **Angular frontend**. The REST API it talks to is in the backend repository:
+**[education-platform-backend](https://github.com/YOUR-USER/education-platform-backend)**.
 
-To start a local development server, run:
+![alt text](<src/docs/screenshots/price managment.png>)
+![alt text](<src/docs/screenshots/student parent account linking.png>) 
+![alt text](<src/docs/screenshots/student view.png>) 
+![alt text](<src/docs/screenshots/user managment.png>)
 
-```bash
-ng serve
+## Features
+
+**For everybody**
+- Sign-up with an email link, login, "forgot password" flow (masked email hint, one-time reset link)
+- Settings page (the student chooses whether to receive subscription emails)
+
+**Students**
+- Sidebar with the chapters of their grade, grouped by subject; a video unlocks only after the previous videos of its
+  chapter were watched
+- Access per subject: Math and Physics need a subscription, other videos are free
+- Banners for prices, offers and subscriptions ending in the last 4 days (each can be closed)
+- Video player with short-lived signed links
+
+**Parents**
+- Link with a student using a one-time code or a QR code (one parent per student, up to 4 students per parent)
+- "My children" page with progress counts
+
+**Teachers and admins**
+- Upload videos with a progress bar
+- Admin: **Organize** page with drag and drop of chapters and videos, a review and confirm step before saving, and a
+  change history
+- Admin: users page (subscriptions window, account editing, invitations), prices and offers
+
+## Tech
+
+- Angular (standalone components, signals, `@if` / `@for` control flow), TypeScript
+- RxJS and `HttpClient` with a functional interceptor
+- Angular CDK drag and drop, `qrcode` for the QR codes
+- Plain CSS, no UI framework
+
+## How it is organised
+
+```
+src/app
+├── components/    one folder per page or widget (shell, home, organize, users-admin, account, ...)
+├── services/      one service per backend area (auth, videos, chapters, subscriptions, pricing, pairing, users)
+├── guards/        authGuard, roleGuard, unsavedChangesGuard
+├── interceptors/  adds the Bearer token and turns 401 answers into clear login messages
+├── models/        TypeScript types that mirror the backend DTOs and enums
+├── utils/         small pure helpers (labels, date and size formatting)
+└── config/        API address
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+A few design choices:
+- The guards only hide pages. **The backend enforces every permission**: roles, subscriptions and the order of
+  videos are checked on the server, never trusted from the browser.
+- Shared state (library, subscriptions, prices, closed banners) lives in small signal-based services.
+- The video address carries a short-lived signed token, because a `<video>` element cannot send headers.
+- No secret is stored in this repository.
 
-## Code scaffolding
+## Getting started
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
+You need a recent Node.js (developed with Node 24) and the backend running.
 
 ```bash
-ng build
+git clone https://github.com/YOUR-USER/education-platform-frontend.git
+cd education-platform-frontend
+npm install
+npm start
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+Then open http://localhost:4200.
 
-## Running unit tests
+The backend address is set in [`src/app/config/api.config.ts`](src/app/config/api.config.ts)
+(default `http://localhost:8082/spring2023/api`). See the backend README to start the API, the database and the
+local mail catcher.
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+| Command | What it does |
+| --- | --- |
+| `npm start` | development server on port 4200 |
+| `npm run build` | production build in `dist/` |
+| `npm test` | unit tests |
 
-```bash
-ng test
-```
+## Status and limits
 
-## Running end-to-end tests
+This is a work in progress. Honest list of what is not done yet:
+- Few unit tests, no end-to-end tests
+- The API address is not yet in environment files
+- The login token is kept in `localStorage` (a production setup would use an HttpOnly cookie)
+- Video protection (encrypted streaming, watermark) and deployment are planned
 
-For end-to-end (e2e) testing, run:
+## License
 
-```bash
-ng e2e
-```
+TODO: choose a license (for example MIT) and add a `LICENSE` file, or state "all rights reserved".
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+## Author
 
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+YOUR NAME: [GitHub](https://github.com/YOUR-USER) · [LinkedIn](https://www.linkedin.com/in/YOUR-PROFILE)
