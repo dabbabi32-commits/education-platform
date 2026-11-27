@@ -1,0 +1,185 @@
+<div class="shell">
+  <header class="topbar">
+    <a class="brand" routerLink="/home">Education Platform</a>
+
+    <div class="account">
+      <!-- The icon is left blank for now: just a round button -->
+      <button type="button" class="account-button" aria-label="Account menu" aria-haspopup="menu"
+              [attr.aria-expanded]="menuOpen()" (click)="toggleMenu()"></button>
+      @if (menuOpen()) {
+        <div class="account-menu" role="menu">
+          @if (user(); as u) {
+            <div class="account-info">{{ u.accountName }} · {{ u.role }}</div>
+          }
+          <a role="menuitem" routerLink="/account" (click)="menuOpen.set(false)">My account</a>
+          <a role="menuitem" routerLink="/settings" (click)="menuOpen.set(false)">Settings</a>
+          <button type="button" role="menuitem" (click)="logout()">Log out</button>
+        </div>
+      }
+    </div>
+  </header>
+
+  @if (showPromo()) {
+    <div class="promo-bar" role="region" aria-label="Prices and offers">
+      <span>{{ promoText() }}</span>
+      <a routerLink="/prices">Prices and offers</a>
+      <button type="button" class="bar-close" aria-label="Close this banner" (click)="banners.dismiss(promoKey())">×</button>
+    </div>
+  }
+  @for (s of expiringSubscriptions(); track s.subject) {
+    <div class="expiry-bar" role="status">
+      <span>
+        Your {{ subjectLabel(s.subject) }} subscription ends on {{ s.lastDay ? formatDate(s.lastDay) : '' }}
+        ({{ s.daysLeft }} day(s) left). You can renew it before it is over: after you pay, an administrator unlocks the
+        next month in advance. <a routerLink="/prices">See the prices</a>
+      </span>
+      <button type="button" class="bar-close" aria-label="Close this warning" (click)="banners.dismiss(expiringKey(s))">×</button>
+    </div>
+  }
+  @for (s of recentlyEnded(); track s.subject) {
+    <div class="expiry-bar ended" role="status">
+      <span>
+        Your {{ subjectLabel(s.subject) }} subscription ended on {{ s.lastDay ? formatDate(s.lastDay) : '' }}.
+        After you pay, an administrator can renew it. <a routerLink="/prices">See the prices</a>
+      </span>
+      <button type="button" class="bar-close" aria-label="Close this warning" (click)="banners.dismiss(endedKey(s))">×</button>
+    </div>
+  }
+
+  <div class="shell-body">
+    <aside class="sidebar">
+      @if (canUpload()) {
+        <div class="action-row">
+          @if (isAdmin()) {
+            <a class="action-button" routerLink="/chapters/new">New chapter</a>
+          }
+          <a class="action-button" routerLink="/videos/upload">Upload video</a>
+          @if (isAdmin()) {
+            <a class="action-button" routerLink="/admin/prices">Prices</a>
+            <a class="action-button" routerLink="/admin/organize">Organize</a>
+            <a class="action-button" routerLink="/admin/invite">Invite</a>
+            <a class="action-button" routerLink="/admin/users">
+              Users
+              @if (pending.count() > 0) {
+                <span class="count-badge" title="Accounts waiting for activation">{{ pending.count() }}</span>
+              }
+            </a>
+          }
+        </div>
+      }
+
+      @if (isParent()) {
+        <div class="action-row">
+          <a class="action-button" routerLink="/children">My children</a>
+        </div>
+      }
+
+      @if (!canBrowse()) {
+        <p class="meta">Videos are not available for this type of account yet.</p>
+      } @else {
+        <div class="sidebar-filters">
+          <div class="field">
+            <label for="filter-subject">Subject</label>
+            <select id="filter-subject" (change)="onSubjectChange($event)">
+              <option value="" [selected]="library.subject() === ''">All subjects</option>
+              @for (s of subjects; track s) {
+                <option [value]="s" [selected]="library.subject() === s">{{ subjectLabel(s) }}</option>
+              }
+            </select>
+          </div>
+
+          @if (isStudent()) {
+            @if (studentGrade(); as g) {
+              <p class="meta">Your grade: {{ gradeLabel(g) }}</p>
+            }
+          } @else {
+            <div class="field">
+              <label for="filter-grade">Grade</label>
+              <select id="filter-grade" (change)="onGradeChange($event)">
+                <option value="" [selected]="library.grade() === ''">All grades</option>
+                @for (g of specificGrades; track g) {
+                  <option [value]="g" [selected]="library.grade() === g">{{ gradeLabel(g) }}</option>
+                }
+              </select>
+            </div>
+          }
+        </div>
+
+        @if (isStudent() && !studentGrade()) {
+          <div class="alert info" role="status">Your account has no grade yet. Please ask an administrator.</div>
+        }
+        @if (isStudent() && !hasSubscription()) {
+          <div class="alert info" role="status">
+            You have no running subscription, so only the Other videos are available. After you pay, an administrator
+            unlocks the subjects you chose. See the <a routerLink="/prices">prices</a>.
+          </div>
+        }
+        @if (library.error()) {
+          <div class="alert error" role="alert">{{ library.error() }}</div>
+        }
+        @if (library.loading() && groups().length === 0 && library.otherVideos().length === 0) {
+          <p class="meta">Loading…</p>
+        }
+
+        @for (group of groups(); track group.key) {
+          <h2 class="group-title">{{ group.heading }}</h2>
+          <ul class="chapter-list">
+            @for (c of group.chapters; track c.id; let i = $index) {
+              <li>
+                <button type="button" class="chapter-title" [class.unspecified]="c.unspecified" [attr.aria-expanded]="isOpen(c.id)"
+                        (click)="toggleChapter(c.id)">
+                  <span class="caret">{{ isOpen(c.id) ? '▾' : '▸' }}</span>
+                  <span>{{ c.unspecified ? c.name : (i + 1) + '. ' + c.name }}</span>
+                </button>
+                @if (isOpen(c.id)) {
+                  <ul class="video-links">
+                    @for (v of c.videos; track v.id) {
+                      <li>
+                        <a class="video-link" [class.active]="v.id === currentVideoId()" [routerLink]="['/videos', v.id]">
+                          <span>{{ v.title }}</span>
+                          @if (v.watched) {
+                            <span class="mark done" title="Watched">✓</span>
+                          } @else if (v.locked) {
+                            <span class="mark lock" title="Locked">🔒</span>
+                          }
+                        </a>
+                      </li>
+                    } @empty {
+                      <li class="meta empty-line">No videos yet.</li>
+                    }
+                  </ul>
+                }
+              </li>
+            }
+          </ul>
+        }
+
+        @if (library.otherVideos().length > 0) {
+          <h2 class="group-title">Other videos</h2>
+          <ul class="video-links standalone">
+            @for (v of library.otherVideos(); track v.id) {
+              <li>
+                <a class="video-link" [class.active]="v.id === currentVideoId()" [routerLink]="['/videos', v.id]">
+                  <span>{{ v.title }}</span>
+                  @if (v.watched) {
+                    <span class="mark done" title="Watched">✓</span>
+                  } @else if (v.locked) {
+                    <span class="mark lock" title="Locked">🔒</span>
+                  }
+                </a>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (hasNothingToShow() && (!isStudent() || studentGrade())) {
+          <p class="meta">No chapters or videos to show yet.</p>
+        }
+      }
+    </aside>
+
+    <div class="shell-main">
+      <router-outlet />
+    </div>
+  </div>
+</div>

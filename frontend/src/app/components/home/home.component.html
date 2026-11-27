@@ -1,0 +1,33 @@
+<section class="welcome">
+  @if (user(); as u) {
+    <h1>Welcome {{ u.accountName }} ({{ u.role | titlecase }})</h1>
+  }
+
+  @if (isStudent()) {
+    <h2 class="section-title">My subscriptions</h2>
+    <ul class="subscription-list">
+      @for (s of subscriptions.mine(); track s.subject) {
+        <li>
+          <span>
+            <strong>{{ subjectLabel(s.subject) }}</strong>
+            <span class="meta" style="display: block">{{ stateText(s) }}</span>
+          </span>
+          <span class="meta">{{ price(s.subject) }}</span>
+        </li>
+      }
+    </ul>
+    <p class="meta">
+      The Other videos are open to everybody. After you pay, an administrator unlocks the subjects you chose.
+      See the <a routerLink="/prices">prices and offers</a>.
+    </p>
+    <p class="subtitle">Choose a chapter in the sidebar, then a video, to start.</p>
+  } @else if (isParent()) {
+    <p class="subtitle">
+      Use My account (top right) to link a student, then My children in the sidebar to follow their progress.
+    </p>
+  } @else if (canWatch()) {
+    <p class="subtitle">Choose a chapter in the sidebar, then a video, to start.</p>
+  } @else {
+    <p class="subtitle">Videos are not available for this type of account yet.</p>
+  }
+</section>

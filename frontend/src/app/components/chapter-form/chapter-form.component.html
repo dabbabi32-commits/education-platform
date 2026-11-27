@@ -1,0 +1,59 @@
+<section class="card wide">
+  <h1>New chapter</h1>
+  <p class="subtitle">A chapter belongs to one subject and one grade. Videos are then added to a chapter.</p>
+
+  @if (success()) {
+    <div class="alert success" role="status">{{ success() }}</div>
+  }
+  @if (error()) {
+    <div class="alert error" role="alert">{{ error() }}</div>
+  }
+
+  <form (submit)="onSubmit($event)">
+    <div class="filters">
+      <div class="field">
+        <label for="subject">Subject</label>
+        <select id="subject" (change)="onSubjectChange($event)">
+          @for (s of subjects; track s) {
+            <option [value]="s" [selected]="subject() === s">{{ subjectLabel(s) }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="grade">Grade</label>
+        <select id="grade" (change)="onGradeChange($event)">
+          @for (g of grades; track g) {
+            <option [value]="g" [selected]="grade() === g">{{ gradeLabel(g) }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="name">Chapter name</label>
+      <input id="name" type="text" maxlength="150"
+             [value]="name()" (input)="name.set($any($event.target).value)" />
+    </div>
+
+    <button type="submit" class="primary" [disabled]="loading()">
+      {{ loading() ? 'Creating…' : 'Create chapter' }}
+    </button>
+  </form>
+
+  <h2 class="small-title">Chapters of {{ subjectLabel(subject()) }} in {{ gradeLabel(grade()) }}</h2>
+  @if (existing().length === 0) {
+    <p class="meta">None yet. The one you create will be chapter 1.</p>
+  } @else {
+    <ul class="chapter-admin-list">
+      @for (c of existing(); track c.id; let i = $index) {
+        <li>
+          <span>{{ c.unspecified ? c.name : (i + 1) + '. ' + c.name }}</span>
+          @if (!c.unspecified) {
+            <button type="button" class="link danger" (click)="onDelete(c)">Delete</button>
+          }
+        </li>
+      }
+    </ul>
+    <p class="meta">Only an empty chapter can be deleted.</p>
+  }
+</section>

@@ -1,0 +1,32 @@
+<section class="card wide">
+  <app-back-link />
+  <h1>Settings</h1>
+
+  @if (success()) {
+    <div class="alert success" role="status">{{ success() }}</div>
+  }
+  @if (error()) {
+    <div class="alert error" role="alert">{{ error() }}</div>
+  }
+
+  @if (isStudent()) {
+    <h2 class="section-title">Emails</h2>
+    <label class="toggle-row">
+      <input type="checkbox" [checked]="emailsOn()" [disabled]="saving()" (change)="onToggle($event)" />
+      <span>
+        <strong>Send me emails about my subscriptions</strong>
+        <span class="meta" style="display: block">
+          An email 4 days before a subscription ends, one when it ends, and one when an administrator starts or
+          renews it.
+        </span>
+      </span>
+    </label>
+    <p class="meta">
+      Some emails are always sent, even if you turn this off, because they protect your account: the registration
+      link, password reset, linking with a parent, and the warnings before an account that was never activated is
+      deleted.
+    </p>
+  } @else {
+    <p class="subtitle">There is no setting for this type of account yet.</p>
+  }
+</section>

@@ -1,0 +1,67 @@
+<section class="watch">
+  <app-back-link />
+  @if (loading()) {
+    <p class="subtitle">Loading…</p>
+  }
+
+  @if (error()) {
+    <div class="alert error" role="alert">{{ error() }}</div>
+  }
+
+  @if (video(); as v) {
+    <h1>{{ v.title }}</h1>
+    <p class="meta">
+      @if (v.chapterName) {
+        {{ v.chapterName }} ·
+      }
+      {{ subjectLabel(v.subject) }} · {{ gradeLabel(v.grade) }}
+      @if (v.uploaderName) {
+        · by {{ v.uploaderName }}
+      }
+      @if (v.sizeBytes !== null) {
+        · {{ formatSize(v.sizeBytes) }}
+      }
+    </p>
+
+    @if (v.locked) {
+      <div class="locked-box" role="status">
+        <span class="lock-icon">🔒</span>
+        <p>This video is locked.</p>
+      </div>
+      <h2 class="small-title">Watch the previous videos of this chapter first</h2>
+      <ul class="prereq-links">
+        @for (m of v.blockedBy; track m.id) {
+          <li><a [routerLink]="['/videos', m.id]">{{ m.title }}</a></li>
+        }
+      </ul>
+    } @else if (playerUrl()) {
+      <video
+        class="player"
+        [src]="playerUrl()"
+        controls
+        controlsList="nodownload noremoteplayback"
+        disablePictureInPicture
+        disableRemotePlayback
+        preload="metadata"
+        (ended)="onEnded()"
+        (contextmenu)="blockContextMenu($event)"
+      ></video>
+    } @else if (!error()) {
+      <p class="subtitle">Preparing the video…</p>
+    }
+
+    @if (justWatched()) {
+      <div class="alert success" role="status">Marked as watched. The next video of the chapter is now unlocked.</div>
+    } @else if (v.watched) {
+      <p class="meta">You have already watched this video.</p>
+    }
+
+    @if (!v.locked && v.description) {
+      <p class="description">{{ v.description }}</p>
+    }
+
+    @if (canDelete()) {
+      <p><button type="button" class="link danger" (click)="onDelete()">Delete this video</button></p>
+    }
+  }
+</section>

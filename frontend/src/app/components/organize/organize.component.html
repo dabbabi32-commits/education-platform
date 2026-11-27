@@ -1,0 +1,187 @@
+<section class="card wide xwide">
+  <h1>Organize the courses</h1>
+  <p class="subtitle">
+    Drag a chapter by its handle ⠿ to change the order of the chapters. Drag a video by its handle to change its place,
+    or to move it into another chapter. Nothing is saved until you click “Review and save” and confirm.
+  </p>
+
+  @if (success()) {
+    <div class="alert success" role="status">{{ success() }}</div>
+  }
+  @if (error()) {
+    <div class="alert error" role="alert">
+      {{ error() }}
+      <button type="button" class="link" (click)="reload()">Reload the page data</button>
+    </div>
+  }
+
+  <div class="filters">
+    <div class="field">
+      <label for="subject">Subject</label>
+      <select id="subject" (change)="onSubjectChange($event)">
+        @for (s of subjects; track s) {
+          <option [value]="s" [selected]="subject() === s">{{ subjectLabel(s) }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="grade">Grade</label>
+      <select id="grade" (change)="onGradeChange($event)">
+        @for (g of grades; track g) {
+          <option [value]="g" [selected]="grade() === g">{{ gradeLabel(g) }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <p class="subtitle">Loading…</p>
+  } @else {
+    @if (dirty() && !reviewing()) {
+      <div class="unsaved-bar" role="status">
+        <span>You have changes that are not saved yet.</span>
+        <span class="row-actions">
+          <button type="button" class="primary small" (click)="review()">Review and save</button>
+          <button type="button" class="link" (click)="discard()">Discard</button>
+        </span>
+      </div>
+    }
+
+    @if (reviewing()) {
+      <div class="review-box">
+        <h2>Please check before saving</h2>
+        @if (changes().empty) {
+          <p>There is nothing to save.</p>
+        } @else {
+          <ul>
+            @if (changes().chapterOrder) {
+              <li>New order of the chapters: {{ changes().chapterOrder }}</li>
+            }
+            @for (move of changes().moves; track move) {
+              <li>{{ move }}</li>
+            }
+            @for (name of changes().reordered; track name) {
+              <li>Videos reordered in “{{ name }}”</li>
+            }
+          </ul>
+          <p class="meta">
+            Students see the new order straight away: a student can only open a video after watching the ones before it
+            in its chapter.
+          </p>
+        }
+        <div class="row-actions">
+          <button type="button" class="primary small" [disabled]="saving() || changes().empty" (click)="save()">
+            {{ saving() ? 'Saving…' : 'Confirm and save' }}
+          </button>
+          <button type="button" class="link" (click)="reviewing.set(false)">Back to editing</button>
+        </div>
+      </div>
+    }
+
+    <!-- The chapters: drag one by its handle to change the order -->
+    <div cdkDropList class="org-chapters" (cdkDropListDropped)="dropChapter($event)">
+      @for (c of regularChapters(); track c.id; let i = $index) {
+        <div cdkDrag class="org-chapter">
+          <div class="org-chapter-head">
+            <span cdkDragHandle class="handle" title="Drag to change the order of the chapters">⠿</span>
+
+            @if (editingChapterId() === c.id) {
+              <input type="text" maxlength="150" [value]="chapterNameInput()"
+                     (input)="chapterNameInput.set($any($event.target).value)" />
+              <button type="button" class="primary small" (click)="saveRenameChapter(c)">Save</button>
+              <button type="button" class="link" (click)="cancelRenameChapter()">Cancel</button>
+            } @else {
+              <strong>{{ i + 1 }}. {{ c.name }}</strong>
+              <span class="grow meta">{{ c.videos.length }} video(s)</span>
+              <button type="button" class="link" (click)="startRenameChapter(c)">Rename</button>
+              @if (canDeleteChapter(c)) {
+                <button type="button" class="link danger" (click)="deleteChapter(c)">Delete</button>
+              }
+            }
+          </div>
+
+          <!-- The videos of the chapter: they can be moved to the other chapters of this page -->
+          <div cdkDropList class="org-videos" [id]="'videos-' + c.id"
+               [cdkDropListConnectedTo]="videoListIds()" (cdkDropListDropped)="dropVideo($event)">
+            @for (v of c.videos; track v.id) {
+              <div cdkDrag class="org-video">
+                <span cdkDragHandle class="handle" title="Drag to move this video">⠿</span>
+                @if (editingVideoId() === v.id) {
+                  <div class="org-edit">
+                    <input type="text" maxlength="200" [value]="videoTitleInput()"
+                           (input)="videoTitleInput.set($any($event.target).value)" />
+                    <textarea rows="3" maxlength="2000" [value]="videoDescriptionInput()"
+                              (input)="videoDescriptionInput.set($any($event.target).value)"></textarea>
+                    <div class="row-actions">
+                      <button type="button" class="primary small" (click)="saveVideo(v)">Save</button>
+                      <button type="button" class="link" (click)="cancelEditVideo()">Cancel</button>
+                    </div>
+                  </div>
+                } @else {
+                  <span class="org-video-title">{{ v.title }}</span>
+                  <button type="button" class="link" (click)="startEditVideo(v)">Edit</button>
+                }
+              </div>
+            } @empty {
+              <p class="meta org-empty">Drop videos here</p>
+            }
+          </div>
+        </div>
+      } @empty {
+        <p class="meta">No chapter yet for this subject and grade.</p>
+      }
+    </div>
+
+    <!-- The Unspecified chapter: always last, cannot be moved, renamed or deleted. Students do not see it. -->
+    @if (unspecifiedChapter(); as u) {
+      <div class="org-chapter org-unspecified">
+        <div class="org-chapter-head">
+          <strong>{{ u.name }}</strong>
+          <span class="grow meta">
+            {{ u.videos.length }} video(s) · for videos that are outdated or not placed in a chapter yet.
+            Students do not see them.
+          </span>
+        </div>
+        <div cdkDropList class="org-videos" [id]="'videos-' + u.id"
+             [cdkDropListConnectedTo]="videoListIds()" (cdkDropListDropped)="dropVideo($event)">
+          @for (v of u.videos; track v.id) {
+            <div cdkDrag class="org-video">
+              <span cdkDragHandle class="handle" title="Drag to move this video">⠿</span>
+              @if (editingVideoId() === v.id) {
+                <div class="org-edit">
+                  <input type="text" maxlength="200" [value]="videoTitleInput()"
+                         (input)="videoTitleInput.set($any($event.target).value)" />
+                  <textarea rows="3" maxlength="2000" [value]="videoDescriptionInput()"
+                            (input)="videoDescriptionInput.set($any($event.target).value)"></textarea>
+                  <div class="row-actions">
+                    <button type="button" class="primary small" (click)="saveVideo(v)">Save</button>
+                    <button type="button" class="link" (click)="cancelEditVideo()">Cancel</button>
+                  </div>
+                </div>
+              } @else {
+                <span class="org-video-title">{{ v.title }}</span>
+                <button type="button" class="link" (click)="startEditVideo(v)">Edit</button>
+              }
+            </div>
+          } @empty {
+            <p class="meta org-empty">No video waiting here.</p>
+          }
+        </div>
+      </div>
+    }
+
+    <h2 class="small-title">Recent changes</h2>
+    @if (history().length === 0) {
+      <p class="meta">Nothing yet.</p>
+    } @else {
+      <ul class="history-list">
+        @for (h of history(); track h.id) {
+          <li>
+            <span class="meta">{{ h.createdAt | date: 'medium' }} · {{ h.actorName }}</span><br />
+            {{ h.description }}
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>

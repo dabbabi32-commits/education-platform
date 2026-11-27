@@ -1,0 +1,73 @@
+<section class="card wide">
+  <h1>Prices and offers</h1>
+  <p class="subtitle">
+    What students and parents see in the banner and on the <a routerLink="/prices">prices page</a>. The price is for one
+    month of a subject. The Other videos are free.
+  </p>
+
+  @if (success()) {
+    <div class="alert success" role="status">{{ success() }}</div>
+  }
+  @if (error()) {
+    <div class="alert error" role="alert">{{ error() }}</div>
+  }
+
+  <h2 class="section-title">Price of one month</h2>
+  @for (s of subjects; track s) {
+    <div class="price-edit">
+      <div class="field">
+        <label [attr.for]="'price-' + s">{{ subjectLabel(s) }} ({{ pricing.data()?.currency ?? '' }})</label>
+        <input [id]="'price-' + s" type="text" inputmode="decimal" [value]="priceInputs()[s] ?? ''"
+               (input)="setPriceInput(s, $any($event.target).value)" />
+      </div>
+      <button type="button" class="primary small" (click)="savePrice(s)">Save</button>
+    </div>
+  }
+
+  <h2 class="section-title">Offers</h2>
+  <p class="meta">Active offers appear in the banner at the top, for the students and the parents.</p>
+
+  @for (o of offers(); track o.id) {
+    <div class="offer-card">
+      <h3>{{ o.title }} @if (!o.active) { <span class="meta">(hidden)</span> }</h3>
+      @if (o.description) {
+        <p>{{ o.description }}</p>
+      }
+      <div class="row-actions">
+        <button type="button" class="link" (click)="startEditOffer(o)">Edit</button>
+        <button type="button" class="link" (click)="toggleOffer(o)">{{ o.active ? 'Hide' : 'Show' }}</button>
+        <button type="button" class="link danger" (click)="deleteOffer(o)">Delete</button>
+      </div>
+    </div>
+  } @empty {
+    <p class="meta">No offer yet.</p>
+  }
+
+  @if (editingOfferId() === null) {
+    <p><button type="button" class="primary small" (click)="startNewOffer()">New offer</button></p>
+  } @else {
+    <div class="panel">
+      <h2>{{ editingOfferId() === 0 ? 'New offer' : 'Edit the offer' }}</h2>
+      <form (submit)="saveOffer($event)">
+        <div class="field">
+          <label for="offer-title">Title (shown in the banner)</label>
+          <input id="offer-title" type="text" maxlength="100" [value]="offerTitle()"
+                 (input)="offerTitle.set($any($event.target).value)" />
+        </div>
+        <div class="field">
+          <label for="offer-description">Details <span class="optional">(optional)</span></label>
+          <textarea id="offer-description" rows="3" maxlength="500" [value]="offerDescription()"
+                    (input)="offerDescription.set($any($event.target).value)"></textarea>
+        </div>
+        <label class="check">
+          <input type="checkbox" [checked]="offerActive()" (change)="offerActive.set($any($event.target).checked)" />
+          Show this offer to the students and the parents
+        </label>
+        <div class="row-actions">
+          <button type="submit" class="primary small">Save</button>
+          <button type="button" class="link" (click)="cancelOffer()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  }
+</section>

@@ -1,0 +1,127 @@
+<section class="card wide">
+  <app-back-link />
+  <h1>My account</h1>
+
+  @if (user(); as u) {
+    <dl class="profile">
+      <dt>Name</dt>
+      <dd>{{ u.name }}</dd>
+      <dt>Account name</dt>
+      <dd>{{ u.accountName }}</dd>
+      <dt>Email</dt>
+      <dd>{{ u.email ?? '—' }}</dd>
+      <dt>Phone</dt>
+      <dd>{{ u.phoneNumber ?? '—' }}</dd>
+      <dt>Role</dt>
+      <dd>{{ roleLabel(u.role) }}</dd>
+    </dl>
+  }
+
+  @if (success()) {
+    <div class="alert success" role="status">{{ success() }}</div>
+  }
+  @if (error()) {
+    <div class="alert error" role="alert">{{ error() }}</div>
+  }
+
+  @if (canPair()) {
+    <h2 class="section-title">{{ isParent() ? 'Linked students' : 'Linked parent' }}</h2>
+
+    @if (loadingLinks()) {
+      <p class="meta">Loading…</p>
+    } @else if (links().length === 0) {
+      <p class="meta">
+        @if (isParent()) {
+          No student is linked yet. You can link up to {{ maxStudents }}.
+        } @else {
+          No parent is linked yet.
+        }
+      </p>
+    } @else {
+      <ul class="link-list">
+        @for (l of links(); track l.linkId) {
+          <li>
+            <div>
+              <strong>{{ l.name }}</strong>
+              <div class="meta">
+                {{ roleLabel(l.role) }}
+                @if (l.grade) {
+                  · {{ gradeLabel(l.grade) }}
+                }
+                · since {{ l.linkedAt | date: 'mediumDate' }}
+              </div>
+            </div>
+            <button type="button" class="link danger" (click)="unlink(l)">Unlink</button>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (hasRoom()) {
+      <h2 class="section-title">Link with {{ isParent() ? 'a student' : 'your parent' }}</h2>
+      <p class="meta">
+        One of you shows a code (or a QR code), and the other one enters it, sees who it belongs to and confirms.
+        A code works once and only for a few minutes.
+      </p>
+
+      <div class="pair-grid">
+        <div class="pair-box">
+          <h3>Show a code</h3>
+          @if (myCode(); as c) {
+            <div class="code-box">{{ c.code }}</div>
+            <p class="meta">Valid until {{ c.expiresAt | date: 'shortTime' }}</p>
+            <div class="row-actions">
+              <button type="button" class="link" (click)="toggleQr()">
+                {{ showQr() ? 'Hide the QR code' : 'Show the QR code' }}
+              </button>
+              <button type="button" class="link" [disabled]="busy()" (click)="generateCode()">New code</button>
+            </div>
+            @if (showQr() && qrUrl()) {
+              <img class="qr-img" [src]="qrUrl()" alt="QR code to link the two accounts" />
+              <p class="meta">
+                Scan it with the camera of the other person's phone, then log in there if needed.
+              </p>
+            }
+          } @else {
+            <button type="button" class="primary" [disabled]="busy()" (click)="generateCode()">Show a code</button>
+          }
+        </div>
+
+        <div class="pair-box">
+          <h3>Enter a code</h3>
+          @if (preview(); as p) {
+            <p><strong>{{ p.ownerName }}</strong> ({{ roleLabel(p.ownerRole) }})</p>
+            @if (p.ownerGrade) {
+              <p class="meta">{{ gradeLabel(p.ownerGrade) }}</p>
+            }
+            @if (p.ownerEmailHint) {
+              <p class="meta">{{ p.ownerEmailHint }}</p>
+            }
+            <p>Link your account with this account?</p>
+            <div class="row-actions">
+              <button type="button" class="primary" [disabled]="busy()" (click)="confirm()">Confirm</button>
+              <button type="button" class="link" (click)="cancelPreview()">Cancel</button>
+            </div>
+          } @else {
+            <form (submit)="onCheck($event)">
+              <div class="field">
+                <label for="pairing-code">Code of the other person</label>
+                <input id="pairing-code" type="text" maxlength="12" autocomplete="off" placeholder="ABCD-EFGH"
+                       [value]="codeInput()" (input)="codeInput.set($any($event.target).value)" />
+              </div>
+              <button type="submit" class="primary" [disabled]="busy()">Check the code</button>
+            </form>
+          }
+        </div>
+      </div>
+    } @else {
+      <p class="meta">
+        @if (isParent()) {
+          You already have {{ maxStudents }} students linked, which is the maximum. Unlink one to link another.
+        } @else {
+          You are already linked with a parent. Unlink first to link another one.
+        }
+      </p>
+    }
+  }
+</section>
